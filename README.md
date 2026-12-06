@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/BaydoganMirac/moxcrew/releases/tag/v0.13.4"><img alt="Moxcrew 0.13.4 Linux x64 Public Preview" src="https://img.shields.io/badge/Linux%20x64-0.13.4%20Public%20Preview-2854F4"></a>
+  <a href="https://github.com/BaydoganMirac/moxcrew/releases/tag/v0.13.5"><img alt="Moxcrew 0.13.5 Linux x64 Public Preview" src="https://img.shields.io/badge/Linux%20x64-0.13.5%20Public%20Preview-2854F4"></a>
   <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-2854F4"></a>
   <img alt="Rust native desktop" src="https://img.shields.io/badge/desktop-native%20Rust-FF7A2F">
   <img alt="Local first" src="https://img.shields.io/badge/data-local%20first-111827">
@@ -122,20 +122,21 @@ Read the full [product boundaries](docs/product.md),
 
 ## Download Moxcrew
 
-Moxcrew ships as native desktop packages. Linux x64 has the 0.13.4
-project coding workbench. The other platforms have 0.13.3.
+Moxcrew ships as native desktop packages. The 0.13.5 Linux x64 preview adds
+GitHub repository import to the project coding workbench. The other platforms
+have 0.13.3.
 
 | Platform | Version | Download |
 |---|---|---|
 | Windows x64 | 0.13.3 | [Setup EXE](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_windows_x64-setup.exe) / [MSI](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_windows_x64.msi) |
 | macOS Apple Silicon | 0.13.3 | [Download DMG](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_macOS_Apple-Silicon.dmg) |
 | macOS Intel | 0.13.3 | [Download DMG](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_macOS_Intel.dmg) |
-| Linux x64 | 0.13.4 | [AppImage](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/a7ab5a0af0ba43aea78faecb97c0b2c01cf7c0e5/Moxcrew_0.13.4_linux_x86_64.AppImage) / [Deb](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/a7ab5a0af0ba43aea78faecb97c0b2c01cf7c0e5/Moxcrew_0.13.4_linux_x86_64.deb) |
+| Linux x64 | 0.13.5 | [AppImage](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/8b8ee3367ddc693b4b2d940b3c87a0905a8e5981/Moxcrew_0.13.5_linux_x86_64.AppImage) / [Deb](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/8b8ee3367ddc693b4b2d940b3c87a0905a8e5981/Moxcrew_0.13.5_linux_x86_64.deb) |
 | Linux ARM64 | 0.13.3 | [AppImage](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_aarch64.AppImage) / [Deb](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_aarch64.deb) |
 
 The preview installers are unsigned. Windows SmartScreen or macOS Gatekeeper may
 show a warning. Before opening a download, compare its SHA-256 digest with the
-[0.13.4 Linux x64 checksums](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/a7ab5a0af0ba43aea78faecb97c0b2c01cf7c0e5/SHA256SUMS.txt) or the
+[0.13.5 Linux x64 checksums](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/8b8ee3367ddc693b4b2d940b3c87a0905a8e5981/SHA256SUMS.txt) or the
 [0.13.3 checksums](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/SHA256SUMS.txt).
 
 For real planning or execution, install and authenticate at least one supported
@@ -145,7 +146,7 @@ platform steps, data locations, upgrades and rollback. Contributors can still
 
 ## Current status
 
-The 0.13.4 Linux x64 preview passed native launch and normal exit checks for
+The 0.13.5 Linux x64 preview passed native launch and normal exit checks for
 both packages. It requires glibc 2.39 or newer. The 0.13.3 preview remains
 available for Windows x64, macOS on Apple Silicon and Intel, and Linux ARM64.
 

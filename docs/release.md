@@ -13,8 +13,12 @@ contains the original six macOS and Linux installers.
 
 The [0.13.4 Public Preview](https://github.com/BaydoganMirac/moxcrew/releases/tag/v0.13.4)
 publishes the verified Linux x64 Deb and AppImage. Its release notes link to the
-commit-pinned installers and their checksums. The remaining native installers are
-available from 0.13.3 while their 0.13.4 builds are pending.
+commit-pinned installers and their checksums.
+
+The [0.13.5 Public Preview](https://github.com/BaydoganMirac/moxcrew/releases/tag/v0.13.5)
+adds GitHub repository import for Linux x64. Its Deb and AppImage passed native
+launch and exit checks. The release notes link to the verified installers and
+checksums. Windows, macOS and Linux ARM64 installers are available from 0.13.3.
 
 The owner-approved [1.0.0 master plan](plans/0039-version-one-release.md) is the
 next broad release target. Its [state](state/version-one-release.md) and ability

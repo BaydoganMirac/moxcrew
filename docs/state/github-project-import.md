@@ -2,6 +2,8 @@
 
 Updated: 2026-12-06.
 
+Available in the [0.13.5 Linux x64 Public Preview](https://github.com/BaydoganMirac/moxcrew/releases/tag/v0.13.5).
+
 Projects and the empty Code screen offer a GitHub repository picker. It shows the
 active GitHub.com account from GitHub CLI. The owner can page through accessible
 repositories, filter the current page, and select a local parent folder. Import

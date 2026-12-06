@@ -759,15 +759,30 @@ fn map_nav(
     selected: bool,
 ) -> egui::Response {
     let label = t(ui, label);
-    let button = egui::Button::new(RichText::new(label.as_ref()).color(palette.text))
+    let mut title = RichText::new(label.as_ref()).color(palette.text);
+    if selected {
+        title = title.strong();
+    }
+    let button = egui::Button::new(title)
         .selected(selected)
         .min_size(vec2(0.0, studio::metrics::COMPACT_HEIGHT));
-    ui.scope(|ui| {
-        ui.visuals_mut().selection.bg_fill = palette.surface;
-        ui.visuals_mut().selection.stroke.color = palette.primary;
-        ui.add(button)
-    })
-    .inner
+    let response = ui
+        .scope(|ui| {
+            ui.visuals_mut().selection.bg_fill = palette.surface;
+            ui.visuals_mut().selection.stroke.color = palette.primary;
+            ui.add(button)
+        })
+        .inner;
+    if selected {
+        ui.painter().line_segment(
+            [
+                response.rect.left_bottom() + vec2(7.0, -2.0),
+                response.rect.right_bottom() + vec2(-7.0, -2.0),
+            ],
+            egui::Stroke::new(2.0, palette.primary),
+        );
+    }
+    response
 }
 
 fn coding_scope<'a>(snapshot: &'a Value, project: &str) -> Option<&'a Value> {

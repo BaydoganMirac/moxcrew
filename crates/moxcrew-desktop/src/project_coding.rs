@@ -437,37 +437,41 @@ fn coding_team_stage(ui: &mut Ui, team: &Value, task: &Value) {
     let agent = array(&team["agents"])
         .iter()
         .find(|agent| agent["agentId"] == task["agentId"]);
-    studio::ledger_row(ui, state_accent(ui, text(task, "status")), true, |ui| {
-        ui.set_min_width(ui.available_width());
-        ui.add(egui::Label::new(RichText::new(task_title(ui, task, team, agent)).strong()).wrap());
-        status(ui, text(task, "status"));
-        for dependency in array(&task["dependsOn"]) {
-            if let Some(upstream) = array(&team["tasks"])
-                .iter()
-                .find(|upstream| upstream["taskId"] == *dependency)
-            {
-                let upstream_agent = array(&team["agents"])
-                    .iter()
-                    .find(|agent| agent["agentId"] == upstream["agentId"]);
-                let title = task_title(ui, upstream, team, upstream_agent);
-                raw_hint(ui, &tf(ui, "Depends on {0}", &[title.as_ref()]));
-            }
-        }
-        ui.collapsing(t(ui, "Task details"), |ui| {
+    ui.push_id(text(task, "taskId"), |ui| {
+        studio::ledger_row(ui, state_accent(ui, text(task, "status")), true, |ui| {
+            ui.set_min_width(ui.available_width());
             ui.add(
-                egui::Label::new(catalog_text(ui, task, "instruction"))
-                    .wrap()
-                    .selectable(true),
+                egui::Label::new(RichText::new(task_title(ui, task, team, agent)).strong()).wrap(),
             );
-            if let Some(agent) = agent {
-                ui.label(RichText::new(t(ui, "Expected handoff")).strong());
+            status(ui, text(task, "status"));
+            for dependency in array(&task["dependsOn"]) {
+                if let Some(upstream) = array(&team["tasks"])
+                    .iter()
+                    .find(|upstream| upstream["taskId"] == *dependency)
+                {
+                    let upstream_agent = array(&team["agents"])
+                        .iter()
+                        .find(|agent| agent["agentId"] == upstream["agentId"]);
+                    let title = task_title(ui, upstream, team, upstream_agent);
+                    raw_hint(ui, &tf(ui, "Depends on {0}", &[title.as_ref()]));
+                }
+            }
+            ui.collapsing(t(ui, "Task details"), |ui| {
                 ui.add(
-                    egui::Label::new(catalog_text(ui, &agent["pack"], "expectedOutput"))
+                    egui::Label::new(catalog_text(ui, task, "instruction"))
                         .wrap()
                         .selectable(true),
                 );
-            }
-        });
+                if let Some(agent) = agent {
+                    ui.label(RichText::new(t(ui, "Expected handoff")).strong());
+                    ui.add(
+                        egui::Label::new(catalog_text(ui, &agent["pack"], "expectedOutput"))
+                            .wrap()
+                            .selectable(true),
+                    );
+                }
+            });
+        })
     });
 }
 

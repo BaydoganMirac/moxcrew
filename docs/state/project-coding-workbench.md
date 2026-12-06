@@ -21,6 +21,14 @@ bindings, so relinking a worktree does not reassign prior work. Scoped queue and
 start actions check the link at execution time. Existing event versions and the
 Cloud projection remain in place. Worktree patches stay in the desktop session.
 
+## Release
+
+The [0.13.4 Public Preview](https://github.com/BaydoganMirac/moxcrew/releases/tag/v0.13.4)
+is available for Linux x64 as a Deb and an AppImage. Both packages launched and
+closed normally with isolated profiles. Public downloads matched the verified
+SHA-256 manifest. Windows, macOS and Linux ARM64 are available from 0.13.3 while
+native 0.13.4 builds for those platforms remain pending.
+
 ## Verification
 
 - The desktop suite passed 302 tests. Native Linux window captures cover Map,

@@ -6,10 +6,15 @@ build requirements. npm publication is retired. Pushing a reviewed version tag,
 public signing and Cloud deployment remain explicit owner release actions.
 
 The 0.13.3 Public Preview targets Windows x64, macOS ARM64/Intel and Linux
-x64/ARM64. Its tag-gated workflow creates an unsigned GitHub pre-release after
-all five native jobs pass. The
+x64/ARM64. Its tag-gated workflow created an unsigned GitHub pre-release after
+all five native jobs passed. The
 [previous release](https://github.com/BaydoganMirac/moxcrew/releases/tag/v0.13.1)
 contains the original six macOS and Linux installers.
+
+The [0.13.4 Public Preview](https://github.com/BaydoganMirac/moxcrew/releases/tag/v0.13.4)
+publishes the verified Linux x64 Deb and AppImage. Its release notes link to the
+commit-pinned installers and their checksums. The remaining native installers are
+available from 0.13.3 while their 0.13.4 builds are pending.
 
 The owner-approved [1.0.0 master plan](plans/0039-version-one-release.md) is the
 next broad release target. Its [state](state/version-one-release.md) and ability

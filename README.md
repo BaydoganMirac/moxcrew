@@ -14,15 +14,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/BaydoganMirac/moxcrew/releases/tag/v0.13.3"><img alt="Moxcrew 0.13.3 Public Preview" src="https://img.shields.io/badge/download-0.13.3%20Public%20Preview-2854F4"></a>
-  <a href="https://github.com/BaydoganMirac/moxcrew/actions/workflows/desktop.yml"><img alt="Native desktop CI" src="https://github.com/BaydoganMirac/moxcrew/actions/workflows/desktop.yml/badge.svg"></a>
+  <a href="https://github.com/BaydoganMirac/moxcrew/releases/tag/v0.13.4"><img alt="Moxcrew 0.13.4 Linux x64 Public Preview" src="https://img.shields.io/badge/Linux%20x64-0.13.4%20Public%20Preview-2854F4"></a>
   <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache--2.0-2854F4"></a>
   <img alt="Rust native desktop" src="https://img.shields.io/badge/desktop-native%20Rust-FF7A2F">
   <img alt="Local first" src="https://img.shields.io/badge/data-local%20first-111827">
 </p>
 
 <p align="center">
-  <a href="https://github.com/BaydoganMirac/moxcrew/releases/tag/v0.13.3"><strong>Download Moxcrew</strong></a>
+  <a href="#download-moxcrew"><strong>Download Moxcrew</strong></a>
   · <a href="docs/roadmap.md">Roadmap</a>
   · <a href="https://github.com/BaydoganMirac/moxcrew/issues/new">Share feedback</a>
 </p>
@@ -123,20 +122,21 @@ Read the full [product boundaries](docs/product.md),
 
 ## Download Moxcrew
 
-Moxcrew 0.13.3 Public Preview ships as native installers—no Rust, Node or source
-build is needed.
+Moxcrew ships as native desktop packages. Linux x64 has the 0.13.4
+project coding workbench. The other platforms have 0.13.3.
 
-| Platform | Download |
-|---|---|
-| Windows x64 | [Setup EXE](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_windows_x64-setup.exe) / [MSI](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_windows_x64.msi) |
-| macOS Apple Silicon | [Download DMG](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_macOS_Apple-Silicon.dmg) |
-| macOS Intel | [Download DMG](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_macOS_Intel.dmg) |
-| Linux x64 | [AppImage](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_x86_64.AppImage) / [Deb](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_x86_64.deb) |
-| Linux ARM64 | [AppImage](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_aarch64.AppImage) / [Deb](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_aarch64.deb) |
+| Platform | Version | Download |
+|---|---|---|
+| Windows x64 | 0.13.3 | [Setup EXE](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_windows_x64-setup.exe) / [MSI](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_windows_x64.msi) |
+| macOS Apple Silicon | 0.13.3 | [Download DMG](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_macOS_Apple-Silicon.dmg) |
+| macOS Intel | 0.13.3 | [Download DMG](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_macOS_Intel.dmg) |
+| Linux x64 | 0.13.4 | [AppImage](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/a7ab5a0af0ba43aea78faecb97c0b2c01cf7c0e5/Moxcrew_0.13.4_linux_x86_64.AppImage) / [Deb](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/a7ab5a0af0ba43aea78faecb97c0b2c01cf7c0e5/Moxcrew_0.13.4_linux_x86_64.deb) |
+| Linux ARM64 | 0.13.3 | [AppImage](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_aarch64.AppImage) / [Deb](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_aarch64.deb) |
 
 The preview installers are unsigned. Windows SmartScreen or macOS Gatekeeper may
 show a warning. Before opening a download, compare its SHA-256 digest with the
-[release checksums](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/SHA256SUMS.txt).
+[0.13.4 Linux x64 checksums](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/a7ab5a0af0ba43aea78faecb97c0b2c01cf7c0e5/SHA256SUMS.txt) or the
+[0.13.3 checksums](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/SHA256SUMS.txt).
 
 For real planning or execution, install and authenticate at least one supported
 provider CLI separately. See [installation and recovery](docs/install.md) for
@@ -145,11 +145,9 @@ platform steps, data locations, upgrades and rollback. Contributors can still
 
 ## Current status
 
-The 0.13.3 preview targets Windows x64, macOS on Apple Silicon and Intel, and
-Linux on x64 and ARM64. Each native target runs behavior and packaging checks
-before the tagged workflow publishes any installer. Publisher signing, live
-quality evidence across providers and moderated usability testing remain
-production-release gates.
+The 0.13.4 Linux x64 preview passed native launch and normal exit checks for
+both packages. It requires glibc 2.39 or newer. The 0.13.3 preview remains
+available for Windows x64, macOS on Apple Silicon and Intel, and Linux ARM64.
 
 The repository intentionally separates implemented behavior from future scope:
 

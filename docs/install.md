@@ -1,8 +1,8 @@
 # Install and operate Moxcrew Desktop
 
-Status: 0.13.3 native Rust desktop Public Preview
+Status: 0.13.4 Public Preview for Linux x64 and 0.13.3 for other platforms
 
-Updated: 2026-11-19
+Updated: 2026-12-06
 
 ## Download
 
@@ -12,13 +12,14 @@ Download the installer for your platform directly:
   or [MSI](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_windows_x64.msi).
 - macOS: [Apple Silicon DMG](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_macOS_Apple-Silicon.dmg)
   or [Intel DMG](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_macOS_Intel.dmg);
-- Linux x64: [AppImage](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_x86_64.AppImage)
-  or [Deb](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_x86_64.deb);
+- Linux x64 (0.13.4): [AppImage](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/a7ab5a0af0ba43aea78faecb97c0b2c01cf7c0e5/Moxcrew_0.13.4_linux_x86_64.AppImage)
+  or [Deb](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/a7ab5a0af0ba43aea78faecb97c0b2c01cf7c0e5/Moxcrew_0.13.4_linux_x86_64.deb);
 - Linux ARM64: [AppImage](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_aarch64.AppImage)
   or [Deb](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/Moxcrew_0.13.3_linux_aarch64.deb).
 
 No Rust, Node or source checkout is needed. Compare the installer's SHA-256
-digest with the published [SHA256SUMS.txt](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/SHA256SUMS.txt)
+digest with the [0.13.4 Linux x64 checksums](https://raw.githubusercontent.com/BaydoganMirac/moxcrew/a7ab5a0af0ba43aea78faecb97c0b2c01cf7c0e5/SHA256SUMS.txt) or the
+[0.13.3 checksums](https://github.com/BaydoganMirac/moxcrew/releases/download/v0.13.3/SHA256SUMS.txt)
 before opening it. Provider CLIs are separate: install and authenticate Codex,
 Claude Code or Gemini CLI according to the provider you intend to use.
 
@@ -40,6 +41,7 @@ drive. You can copy the finished file to a network share afterward.
 
 - Windows x64, macOS 11+, or Linux with native X11/Wayland and OpenGL runtime libraries. No
   WebView runtime is required.
+- The 0.13.4 Linux x64 build requires glibc 2.39 or newer.
 - Provider CLIs installed separately. Their own Node/model/account requirements
   are independent of the Rust Moxcrew application.
 - The public release matrix builds packages on their native platforms.

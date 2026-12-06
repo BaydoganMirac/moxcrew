@@ -6,6 +6,9 @@ The desktop opens a full-width map from a project row. At normal widths, the sel
 
 The resource panel reuses the native resource reader. The work panel shows local crew and task projections and opens the project-crew surface. The dedicated output reader uses the same exact-version preview, review, export and revision paths as Output Studio. `Ctrl/Cmd+K` on the map returns to the selected project's composer.
 
+The [coding workbench](project-coding-workbench.md) adds direct Code, Teams and
+Decisions views and a branching layout for Git projects.
+
 Verification uses disposable profiles and the native Linux build. The desktop suite covers project scope, foreign and mismatched output reads, bounded map placement and project-isolated drag behavior. Framebuffer captures cover the map at 1280×880 and 800×560 and the dedicated output reader at 1280×880.
 
 The desktop suite passed all 301 tests. The complete workspace run passed the core unit suite and reproduced two process-reaping timeouts in `provider_extraction`. A concurrent retry saw a persistence-fixture lock error, and that persistence case passed in isolation. Clippy passes with the existing core `needless_bool` warnings excluded on Rust 1.100.1.

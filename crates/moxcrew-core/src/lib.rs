@@ -15,6 +15,7 @@ pub mod locales;
 mod production;
 mod project_capabilities;
 mod project_crews;
+mod project_git;
 pub mod project_memory;
 mod project_studio;
 mod project_workflows;

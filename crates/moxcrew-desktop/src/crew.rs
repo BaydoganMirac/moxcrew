@@ -1309,6 +1309,7 @@ impl Console {
         );
         self.create.crew.single = false;
         self.create.crew.panel_open = false;
+        self.project_map.close();
         self.tab = Tab::Create;
     }
 
@@ -1377,6 +1378,7 @@ impl Console {
             });
         }
         if control(ui, "Plan a new crew", true).clicked() {
+            self.project_map.close();
             self.create.crew.single = false;
             self.tab = Tab::Create;
         }

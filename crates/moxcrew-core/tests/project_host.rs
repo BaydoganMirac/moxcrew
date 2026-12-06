@@ -453,3 +453,180 @@ async fn multilingual_source_limit_survives_host_intake_and_edit_without_truncat
     assert_eq!(Host::action_payload_limit("work_enqueue"), 128 * 1024);
     host.shutdown().await;
 }
+
+#[tokio::test]
+async fn coding_workbench_preserves_scope_and_reads_real_changes_without_mutating_git() {
+    use std::{fs, path::Path, process::Command};
+    fn git(directory: &Path, args: &[&str]) {
+        let output = Command::new("git")
+            .current_dir(directory)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let worktree = directory.path().join("worktree");
+    fs::create_dir_all(&worktree).unwrap();
+    git(&worktree, &["init", "-q", "-b", "main"]);
+    fs::write(worktree.join("csv.ts"), "export const bom = '';\n").unwrap();
+    fs::write(worktree.join("report.txt"), "before\n").unwrap();
+    git(&worktree, &["add", "--", "csv.ts", "report.txt"]);
+    let host = Host::open(directory.path().join("data")).unwrap();
+    let workspace = host
+        .action(
+            "workspace_register",
+            command(json!({"workingDirectory":worktree,"displayName":"Reports"})),
+        )
+        .await
+        .unwrap()["workspaceId"]
+        .clone();
+    let owner = host
+        .action("project_create", command(json!({"name":"Reports"})))
+        .await
+        .unwrap()["projectId"]
+        .clone();
+    let other = host
+        .action("project_create", command(json!({"name":"Other"})))
+        .await
+        .unwrap()["projectId"]
+        .clone();
+    link(&host, &owner, &workspace, "project_link_workspace").await;
+    let read = |id: &Value| json!({"projectId":id,"workspaceId":workspace});
+    let unborn = host.action("project_git_read", read(&owner)).await.unwrap();
+    assert_eq!(unborn["changes"]["stagedOnly"], true);
+    assert!(unborn["changes"]["patch"]
+        .as_str()
+        .unwrap()
+        .contains("new file mode"));
+    git(
+        &worktree,
+        &[
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "Initial",
+        ],
+    );
+    fs::write(worktree.join("csv.ts"), "export const bom = '\\uFEFF';\n").unwrap();
+    fs::write(worktree.join("report.txt"), "Şanlıurfa\n").unwrap();
+    git(&worktree, &["add", "--", "csv.ts"]);
+    fs::write(
+        worktree.join("new test.txt"),
+        "untracked private contents\n",
+    )
+    .unwrap();
+    fs::write(
+        worktree.join(".gitattributes"),
+        "report.txt diff=fixture filter=fixture\n",
+    )
+    .unwrap();
+    git(
+        &worktree,
+        &["config", "diff.fixture.command", "echo SHOULD_NOT_RUN"],
+    );
+    git(
+        &worktree,
+        &["config", "diff.fixture.textconv", "echo SHOULD_NOT_RUN"],
+    );
+    git(
+        &worktree,
+        &["config", "filter.fixture.clean", "echo SHOULD_NOT_RUN"],
+    );
+    git(&worktree, &["config", "filter.fixture.required", "true"]);
+    let index = fs::read(worktree.join(".git/index")).unwrap();
+    let before = host.snapshot().unwrap();
+    let patch = host.action("project_git_read", read(&owner)).await.unwrap();
+    let changes = &patch["changes"];
+    assert_eq!(changes["branch"], "main");
+    assert_eq!(changes["stagedOnly"], false);
+    assert!(changes["patch"]
+        .as_str()
+        .unwrap()
+        .contains("+export const bom = '\\uFEFF';"));
+    assert!(changes["patch"].as_str().unwrap().contains("+Şanlıurfa"));
+    assert!(changes["untracked"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("new test.txt")));
+    assert!(!patch.to_string().contains("SHOULD_NOT_RUN"));
+    assert!(!patch.to_string().contains("untracked private contents"));
+    assert_eq!(fs::read(worktree.join(".git/index")).unwrap(), index);
+    assert_eq!(host.snapshot().unwrap(), before);
+    assert_eq!(
+        host.action("project_git_read", read(&other))
+            .await
+            .unwrap_err()
+            .0,
+        "PROJECT_GIT_WORKTREE_UNAVAILABLE"
+    );
+
+    let enqueue = json!({"workspaceId":workspace,"expectedProjectId":owner,"title":"Fix CSV","instruction":"Check Turkish output"});
+    let original = command(enqueue.clone());
+    let queued = host.action("work_enqueue", original.clone()).await.unwrap();
+    assert_eq!(queued["outcome"], "applied");
+    let team = host.action("team_create", command(json!({"name":"Reports team","goal":"Verify CSV columns","workspaceId":workspace,"expectedProjectId":owner,"templateId":"product-feature","orchestratorPackId":"pack:orchestrator","workerPackIds":["pack:backend","pack:qa"],"settings":{"concurrency":1,"retryLimit":0,"timeoutMinutes":10,"failurePolicy":"stop"}}))).await.unwrap();
+    let scope = host
+        .action("project_coding_read", json!({"projectId":owner}))
+        .await
+        .unwrap();
+    assert_eq!(scope["teamIds"], json!([team["teamId"]]));
+    assert_eq!(scope["workItemIds"], json!([queued["workItemId"]]));
+    let foreign = host
+        .action("project_coding_read", json!({"projectId":other}))
+        .await
+        .unwrap();
+    assert_eq!(foreign["teamIds"], json!([]));
+    assert_eq!(foreign["workItemIds"], json!([]));
+    let snapshot = host.snapshot().unwrap();
+    assert_eq!(
+        snapshot["teams"]["items"][0]["tasks"][1]["dependsOn"],
+        json!([snapshot["teams"]["items"][0]["tasks"][0]["taskId"]])
+    );
+    let source = host
+        .action("project_memory_read", json!({"projectId":owner}))
+        .await
+        .unwrap()["sources"][0]
+        .clone();
+    let proposal = host.action("project_decision_propose", command(json!({"projectId":owner,
+        "expectedProjectRevision":project(&snapshot,&owner)["revision"],"title":"UTF-8 BOM","context":"CSV is opened in spreadsheets.","decision":"Write a UTF-8 BOM.","rationale":"Preserve Turkish characters.","consequences":"Keep the export test.","sources":[{"sourceId":source["sourceId"],"revision":source["revision"]}]}))).await.unwrap();
+    assert_eq!(proposal["outcome"], "applied");
+    let accepted = host.action("project_decision_accept", command(json!({"projectId":owner,"decisionId":proposal["decisionId"],"expectedDecisionRevision":1}))).await.unwrap();
+    assert_eq!(accepted["outcome"], "applied");
+
+    link(&host, &owner, &workspace, "project_unlink_workspace").await;
+    link(&host, &other, &workspace, "project_link_workspace").await;
+    assert_eq!(host.action("work_enqueue", original).await.unwrap(), queued);
+    for (action, payload) in [
+        ("work_enqueue", command(enqueue)),
+        (
+            "work_start",
+            command(
+                json!({"expectedProjectId":owner,"workItemId":queued["workItemId"],"expectedItemRevision":1}),
+            ),
+        ),
+        (
+            "team_start",
+            command(
+                json!({"expectedProjectId":other,"teamId":team["teamId"],"expectedTeamRevision":1}),
+            ),
+        ),
+        ("project_git_read", read(&owner)),
+    ] {
+        assert_eq!(
+            host.action(action, payload).await.unwrap_err().0,
+            "PROJECT_GIT_WORKTREE_UNAVAILABLE",
+            "{action}"
+        );
+    }
+    host.shutdown().await;
+}

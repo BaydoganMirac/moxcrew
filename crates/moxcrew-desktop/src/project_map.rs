@@ -4,10 +4,17 @@ use super::output_studio::{
 use super::*;
 use egui::{pos2, vec2, Rect, Vec2};
 
+#[path = "project_coding.rs"]
+mod coding;
+use coding::CodingView;
+
 #[derive(Clone, Default, PartialEq, Eq)]
 enum MapView {
     #[default]
     Overview,
+    Code,
+    Teams,
+    Decisions,
     Resources,
     Plan,
     Outputs,
@@ -19,9 +26,14 @@ pub(in crate::ui) struct ProjectMap {
     open: bool,
     view: MapView,
     positions: HashMap<String, [Vec2; 3]>,
+    coding_positions: HashMap<String, [Vec2; 4]>,
     catalog_request: Option<(Value, u64, u64)>,
     catalog_visible: bool,
     reader_requested: bool,
+    coding: CodingView,
+    coding_request: Option<(String, u64)>,
+    #[cfg(feature = "ui-smoke")]
+    smoke_read: bool,
 }
 
 impl ProjectMap {
@@ -43,6 +55,10 @@ struct MapData<'a> {
     page: Option<&'a Value>,
     missions: Vec<&'a Value>,
     work: Vec<&'a Value>,
+    project: &'a Value,
+    worktrees: Vec<&'a Value>,
+    teams: Vec<&'a Value>,
+    decisions: Option<&'a Value>,
 }
 
 impl<'a> MapData<'a> {
@@ -53,7 +69,26 @@ impl<'a> MapData<'a> {
             .map(|job| text(job, "workItemId"))
             .filter(|id| !id.is_empty())
             .collect();
+        let selected = array(&snapshot["projectMemory"]["projects"])
+            .iter()
+            .find(|item| text(item, "projectId") == project)
+            .unwrap_or(&Value::Null);
+        let scope = coding_scope(snapshot, project).unwrap_or(&Value::Null);
         Self {
+            project: selected,
+            worktrees: items(&snapshot["workspaces"])
+                .iter()
+                .filter(|workspace| {
+                    array(&selected["workspaceIds"]).contains(&workspace["workspaceId"])
+                })
+                .collect(),
+            teams: items(&snapshot["teams"])
+                .iter()
+                .filter(|team| array(&scope["teamIds"]).contains(&team["teamId"]))
+                .collect(),
+            decisions: array(&snapshot["projectDecisions"]["projects"])
+                .iter()
+                .find(|decision| decision["projectId"] == project),
             page: studio_page(snapshot, project),
             missions: array(&snapshot["projectCrews"]["missions"])
                 .iter()
@@ -61,7 +96,11 @@ impl<'a> MapData<'a> {
                 .collect(),
             work: items(&snapshot["work"])
                 .iter()
-                .filter(|work| work_ids.contains(text(work, "workItemId")))
+                .filter(|work| {
+                    let id = text(work, "workItemId");
+                    work_ids.contains(id)
+                        || array(&scope["workItemIds"]).contains(&work["workItemId"])
+                })
                 .collect(),
         }
     }
@@ -93,6 +132,19 @@ impl Console {
         }
     }
 
+    #[cfg(feature = "ui-smoke")]
+    pub(crate) fn workbench_smoke(&mut self, snapshot: &Value, scene: &str) {
+        let project = text(&snapshot["projectMemory"]["projects"][0], "projectId");
+        self.open_project_map(project);
+        self.project_map.show(match scene {
+            "coding-workbench-code" => MapView::Code,
+            "coding-workbench-teams" => MapView::Teams,
+            "coding-workbench-decisions" => MapView::Decisions,
+            _ => MapView::Overview,
+        });
+        self.project_map.smoke_read = scene == "coding-workbench-code";
+    }
+
     pub(in crate::ui) fn open_project_map(&mut self, project: &str) {
         self.create.project = project.into();
         self.create.select_productive_view(0);
@@ -100,6 +152,7 @@ impl Console {
         self.project_map.open = true;
         self.project_map.show(MapView::Overview);
         self.project_map.catalog_request = None;
+        self.project_map.coding_request = None;
     }
 
     pub(in crate::ui) fn show_project_map(
@@ -114,12 +167,33 @@ impl Console {
         let project = self.create.project.clone();
         let data = MapData::new(snapshot, &project);
         let view = self.project_map.view.clone();
+        if (view == MapView::Teams
+            || (!data.worktrees.is_empty()
+                && matches!(view, MapView::Overview | MapView::Code | MapView::Plan)))
+            && !data.project.is_null()
+            && coding_scope(snapshot, &project).is_none()
+            && studio::commands_ready(root)
+            && !self.hold_automatic_reads
+        {
+            let key = (project.clone(), revision(&snapshot["projectMemory"]));
+            if self.project_map.coding_request.as_ref() != Some(&key) {
+                self.project_map.coding_request = Some(key);
+                commands.push(Command::new(
+                    "project_coding_read",
+                    json!({"projectId":project}),
+                ));
+            }
+        }
         if data.page.is_none() && self.project_map.catalog_visible {
             self.project_map.catalog_request = None;
         }
         self.project_map.catalog_visible = data.page.is_some();
         if let Some(key) = catalog_key(snapshot, &project) {
-            if self.project_map.catalog_request.as_ref() != Some(&key)
+            if matches!(
+                view,
+                MapView::Overview | MapView::Resources | MapView::Outputs | MapView::Reader(_)
+            ) && commands.is_empty()
+                && self.project_map.catalog_request.as_ref() != Some(&key)
                 && studio::commands_ready(root)
                 && !self.hold_automatic_reads
             {
@@ -140,45 +214,54 @@ impl Console {
                     .inner_margin(egui::Margin::symmetric(16, 8))
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
+                        let visuals = ui.visuals_mut();
+                        visuals.override_text_color = Some(nav.text);
+                        visuals.widgets.inactive.weak_bg_fill = nav.surface;
+                        visuals.widgets.hovered.weak_bg_fill = nav.surface;
+                        visuals.widgets.active.weak_bg_fill = nav.surface;
                         ui.horizontal_wrapped(|ui| {
                             let (mark, _) =
                                 ui.allocate_exact_size(vec2(24.0, 24.0), egui::Sense::hover());
                             studio::mark(ui.painter(), mark);
                             ui.label(RichText::new("Moxcrew").color(nav.text).strong());
-                            if control(ui, "Projects", true).clicked() {
+                            if map_nav(ui, &nav, "Projects", false).clicked() {
                                 self.project_map.close();
                                 self.tab = Tab::Projects;
                             }
-                            if view == MapView::Overview {
-                                let mut selected = project.clone();
-                                let name = projects
-                                    .iter()
-                                    .find(|item| text(item, "projectId") == project)
-                                    .map(|item| std::borrow::Cow::Borrowed(text(item, "name")))
-                                    .unwrap_or_else(|| t(ui, "Choose…"));
-                                egui::ComboBox::from_id_salt("map-project-picker")
-                                    .selected_text(name)
-                                    .truncate()
-                                    .width(190.0)
-                                    .show_ui(ui, |ui| {
-                                        for item in projects {
-                                            ui.selectable_value(
-                                                &mut selected,
-                                                text(item, "projectId").to_owned(),
-                                                text(item, "name"),
-                                            );
-                                        }
-                                    });
-                                if selected != project {
-                                    self.open_project_map(&selected);
-                                }
-                                if control(ui, "Refresh", studio::commands_ready(ui)).clicked() {
-                                    self.project_map.catalog_request = None;
-                                }
-                            } else if control(ui, "Back to map", true).clicked() {
-                                self.project_map.show(MapView::Overview);
+                            let mut selected = project.clone();
+                            let name = projects
+                                .iter()
+                                .find(|item| text(item, "projectId") == project)
+                                .map(|item| std::borrow::Cow::Borrowed(text(item, "name")))
+                                .unwrap_or_else(|| t(ui, "Choose…"));
+                            egui::ComboBox::from_id_salt("map-project-picker")
+                                .selected_text(name)
+                                .truncate()
+                                .width(164.0)
+                                .show_ui(ui, |ui| {
+                                    for item in projects {
+                                        ui.selectable_value(
+                                            &mut selected,
+                                            text(item, "projectId").to_owned(),
+                                            text(item, "name"),
+                                        );
+                                    }
+                                });
+                            if selected != project {
+                                self.open_project_map(&selected);
                             }
-                            if control(ui, "Chat", true).clicked() {
+                            ui.separator();
+                            for (route, label) in [
+                                (MapView::Overview, "Map"),
+                                (MapView::Code, "Code"),
+                                (MapView::Teams, "Teams"),
+                                (MapView::Decisions, "Decisions"),
+                            ] {
+                                if map_nav(ui, &nav, label, view == route).clicked() {
+                                    self.project_map.show(route);
+                                }
+                            }
+                            if map_nav(ui, &nav, "Chat", false).clicked() {
                                 self.project_map.close();
                             }
                         });
@@ -204,7 +287,27 @@ impl Console {
                             ui.add_space(8.0);
                             match &view {
                                 MapView::Overview => self.map_overview(ui, &project, &data),
+                                MapView::Code => self.map_code(ui, snapshot, &data, commands),
+                                MapView::Teams => self.map_teams(ui, snapshot, &data, commands),
+                                MapView::Decisions => {
+                                    self.decisions.select(&project);
+                                    ui.add_enabled_ui(!self.command_busy, |ui| {
+                                        self.decision_panel(ui, snapshot, commands, true);
+                                    });
+                                }
                                 MapView::Resources => {
+                                    for workspace in &data.worktrees {
+                                        ui.push_id(text(workspace, "workspaceId"), |ui| {
+                                            if control(ui, text(workspace, "displayName"), true)
+                                                .clicked()
+                                            {
+                                                self.project_map
+                                                    .coding
+                                                    .select(text(workspace, "workspaceId"));
+                                                self.project_map.show(MapView::Code);
+                                            }
+                                        });
+                                    }
                                     if let Some(page) =
                                         data.page.filter(|_| !data.resources().is_empty())
                                     {
@@ -234,7 +337,9 @@ impl Console {
 
     fn map_overview(&mut self, ui: &mut Ui, project: &str, data: &MapData<'_>) {
         let slots = [MapView::Resources, MapView::Plan, MapView::Outputs];
-        if ui.available_width() < 840.0 {
+        if !data.worktrees.is_empty() {
+            self.coding_overview(ui, project, data);
+        } else if ui.available_width() < 840.0 {
             for view in slots {
                 self.map_section(ui, view, data, None);
                 ui.add_space(8.0);
@@ -253,30 +358,7 @@ impl Console {
                 .entry(project.into())
                 .or_default();
             let boxes = map_boxes(board, positions);
-            let painter = ui.painter_at(board);
-            let palette = colors(ui);
-            let mut x = board.left() + 8.0;
-            while x < board.right() {
-                let mut y = board.top() + 8.0;
-                while y < board.bottom() {
-                    painter.circle_filled(pos2(x, y), 0.85, palette.border);
-                    y += 16.0;
-                }
-                x += 16.0;
-            }
-            for pair in boxes.windows(2) {
-                let start = pair[0].right_center();
-                let end = pair[1].left_center();
-                let mid = (start.x + end.x) * 0.5;
-                painter.add(egui::epaint::CubicBezierShape::from_points_stroke(
-                    [start, pos2(mid, start.y), pos2(mid, end.y), end],
-                    false,
-                    Color32::TRANSPARENT,
-                    egui::Stroke::new(1.5, palette.primary.gamma_multiply(0.62)),
-                ));
-                painter.circle_filled(start, 3.0, palette.primary);
-                painter.circle_filled(end, 3.0, palette.primary);
-            }
+            paint_map(ui, board, &boxes, &[(0, 1), (1, 2)]);
             for (index, (view, rect)) in slots.into_iter().zip(boxes).enumerate() {
                 let mut node_ui =
                     ui.new_child(egui::UiBuilder::new().id_salt(index).max_rect(rect));
@@ -336,6 +418,69 @@ impl Console {
         });
     }
 
+    fn coding_overview(&mut self, ui: &mut Ui, project: &str, data: &MapData<'_>) {
+        let slots = [
+            MapView::Resources,
+            MapView::Teams,
+            MapView::Code,
+            MapView::Decisions,
+        ];
+        if ui.available_width() < 840.0 {
+            for view in slots {
+                self.map_section(ui, view, data, None);
+                ui.add_space(8.0);
+            }
+        } else {
+            let (board, _) = ui.allocate_exact_size(
+                vec2(
+                    ui.available_width(),
+                    (ui.available_height() - 110.0).clamp(400.0, 530.0),
+                ),
+                egui::Sense::hover(),
+            );
+            let positions = self
+                .project_map
+                .coding_positions
+                .entry(project.into())
+                .or_default();
+            let boxes = coding_boxes(board, positions);
+            paint_map(ui, board, &boxes, &[(0, 1), (1, 2), (1, 3)]);
+            for (index, (view, rect)) in slots.into_iter().zip(boxes).enumerate() {
+                let mut node = ui.new_child(
+                    egui::UiBuilder::new()
+                        .id_salt(("coding-map", index))
+                        .max_rect(rect),
+                );
+                node.set_width(rect.width());
+                let delta = self.map_section(&mut node, view, data, Some(rect.height()));
+                if delta != Vec2::ZERO {
+                    let positions = self.project_map.coding_positions.get_mut(project).unwrap();
+                    positions[index] += delta;
+                    positions[index] +=
+                        coding_boxes(board, positions)[index].min - (rect.min + delta);
+                    ui.ctx().request_repaint();
+                }
+            }
+            if self
+                .project_map
+                .coding_positions
+                .get(project)
+                .is_some_and(|p| *p != [Vec2::ZERO; 4])
+                && control(ui, "Reset layout", true).clicked()
+            {
+                self.project_map.coding_positions.remove(project);
+            }
+        }
+        ui.horizontal_wrapped(|ui| {
+            if control(ui, "Project work", true).clicked() {
+                self.project_map.show(MapView::Plan);
+            }
+            if control(ui, "Open outputs", true).clicked() {
+                self.project_map.show(MapView::Outputs);
+            }
+        });
+    }
+
     fn map_section(
         &mut self,
         ui: &mut Ui,
@@ -346,7 +491,8 @@ impl Console {
         let palette = colors(ui);
         let fill = match view {
             MapView::Resources => palette.warning_surface,
-            MapView::Plan => palette.info_surface,
+            MapView::Plan | MapView::Teams => palette.info_surface,
+            MapView::Decisions => palette.warning_surface,
             _ => palette.surface,
         };
         egui::Frame::new()
@@ -392,11 +538,58 @@ impl Console {
                     }
                 });
                 match view {
-                    MapView::Resources => map_names(
-                        ui,
-                        data.resources(),
-                        catalog_hint(data, "No project resources yet."),
-                    ),
+                    MapView::Resources => {
+                        if data.worktrees.is_empty() {
+                            map_names(
+                                ui,
+                                data.resources(),
+                                catalog_hint(data, "No project resources yet."),
+                            );
+                        } else {
+                            for workspace in data.worktrees.iter().take(2) {
+                                ui.add(egui::Label::new(text(workspace, "displayName")).truncate());
+                            }
+                        }
+                    }
+                    MapView::Teams => {
+                        if let Some(team) = data.teams.last() {
+                            ui.add(egui::Label::new(text(team, "name")).truncate());
+                            status(ui, text(team, "status"));
+                        } else if let Some(mission) = data.missions.last() {
+                            ui.add(egui::Label::new(text(mission, "title")).truncate());
+                            status(ui, text(mission, "status"));
+                        } else {
+                            hint(ui, "No team yet");
+                        }
+                    }
+                    MapView::Code => {
+                        if let Some(work) = data.work.iter().rev().find(|work| {
+                            data.worktrees.iter().any(|workspace| {
+                                workspace["workingDirectory"] == work["workingDirectory"]
+                            })
+                        }) {
+                            ui.add(egui::Label::new(text(work, "title")).truncate());
+                            status(ui, text(work, "status"));
+                        } else {
+                            hint(ui, "No project work yet.");
+                        }
+                    }
+                    MapView::Decisions => {
+                        let accepted = data
+                            .decisions
+                            .and_then(|value| value["acceptedCount"].as_u64())
+                            .unwrap_or(0)
+                            .to_string();
+                        let proposed = data
+                            .decisions
+                            .and_then(|value| value["proposedCount"].as_u64())
+                            .unwrap_or(0)
+                            .to_string();
+                        raw_hint(
+                            ui,
+                            &tf(ui, "{0} accepted · {1} proposed", &[&accepted, &proposed]),
+                        );
+                    }
                     MapView::Plan => {
                         if let Some(mission) = data.missions.last() {
                             ui.add(egui::Label::new(text(mission, "title")).truncate());
@@ -417,6 +610,9 @@ impl Console {
                 }
                 let action = match view {
                     MapView::Resources => "Open resources",
+                    MapView::Teams => "Open teams",
+                    MapView::Code => "Open code review",
+                    MapView::Decisions => "Open decisions",
                     MapView::Plan => "Open work plan",
                     _ => "Open outputs",
                 };
@@ -460,8 +656,7 @@ impl Console {
             }
         }
         if control(ui, "Open project crews", true).clicked() {
-            self.project_map.close();
-            self.tab = Tab::Teams;
+            self.project_map.show(MapView::Teams);
         }
     }
 
@@ -557,9 +752,38 @@ impl Console {
     }
 }
 
+fn map_nav(
+    ui: &mut Ui,
+    palette: &NavigationPalette,
+    label: &str,
+    selected: bool,
+) -> egui::Response {
+    let label = t(ui, label);
+    let button = egui::Button::new(RichText::new(label.as_ref()).color(palette.text))
+        .selected(selected)
+        .min_size(vec2(0.0, studio::metrics::COMPACT_HEIGHT));
+    ui.scope(|ui| {
+        ui.visuals_mut().selection.bg_fill = palette.surface;
+        ui.visuals_mut().selection.stroke.color = palette.primary;
+        ui.add(button)
+    })
+    .inner
+}
+
+fn coding_scope<'a>(snapshot: &'a Value, project: &str) -> Option<&'a Value> {
+    let page = &snapshot["projectCoding"];
+    (page["projectId"] == project
+        && page["reasonCode"] == "PROJECT_CODING_READ"
+        && page["revision"] == snapshot["projectMemory"]["revision"])
+        .then_some(page)
+}
+
 fn map_view_name(view: &MapView) -> &'static str {
     match view {
         MapView::Overview => "Project map",
+        MapView::Code => "Code review",
+        MapView::Teams => "Team workflow",
+        MapView::Decisions => "Decisions",
         MapView::Resources => "Resources",
         MapView::Plan => "Work plan",
         MapView::Outputs => "Outputs",
@@ -594,6 +818,50 @@ fn map_names(ui: &mut Ui, values: &[Value], empty: &str) {
     for value in values.iter().take(2) {
         ui.add(egui::Label::new(text(value, "name")).truncate());
     }
+}
+
+fn paint_map(ui: &Ui, board: Rect, nodes: &[Rect], edges: &[(usize, usize)]) {
+    let painter = ui.painter_at(board);
+    let palette = colors(ui);
+    let mut x = board.left() + 8.0;
+    while x < board.right() {
+        let mut y = board.top() + 8.0;
+        while y < board.bottom() {
+            painter.circle_filled(pos2(x, y), 0.85, palette.border);
+            y += 16.0;
+        }
+        x += 16.0;
+    }
+    for &(from, to) in edges {
+        let start = nodes[from].right_center();
+        let end = nodes[to].left_center();
+        let mid = (start.x + end.x) * 0.5;
+        painter.add(egui::epaint::CubicBezierShape::from_points_stroke(
+            [start, pos2(mid, start.y), pos2(mid, end.y), end],
+            false,
+            Color32::TRANSPARENT,
+            egui::Stroke::new(1.5, palette.primary.gamma_multiply(0.62)),
+        ));
+        painter.circle_filled(start, 3.0, palette.primary);
+        painter.circle_filled(end, 3.0, palette.primary);
+    }
+}
+
+fn coding_boxes(board: Rect, offsets: &[Vec2; 4]) -> [Rect; 4] {
+    std::array::from_fn(|index| {
+        let (left, top, width, height) = [
+            (0.025, 0.34, 0.25, 138.0),
+            (0.35, 0.43, 0.27, 151.0),
+            (0.70, 0.13, 0.27, 151.0),
+            (0.70, 0.59, 0.27, 134.0),
+        ][index];
+        let size = vec2(board.width() * width, height);
+        let offset = vec2(board.width() * left, board.height() * top) + offsets[index];
+        Rect::from_min_size(
+            board.min + offset.clamp(Vec2::ZERO, board.size() - size),
+            size,
+        )
+    })
 }
 
 fn map_boxes(board: Rect, offsets: &[Vec2; 3]) -> [Rect; 3] {
@@ -672,6 +940,60 @@ mod tests {
         let key = artifact_key(&map.outputs()[0]);
         assert!(map.output(&key).is_some());
         assert!(map.output(&(key.0, key.1, "another hash".into())).is_none());
+    }
+
+    #[test]
+    fn project_workbench_routes_keep_code_teams_and_decisions_in_the_selected_project() {
+        let mut data = fixture();
+        data["projectMemory"]["projects"][0]["workspaceIds"] = json!(["workspace:map"]);
+        data["workspaces"]["items"] = json!([
+            {"workspaceId":"workspace:map","workingDirectory":"/fixture/map","displayName":"Reports worktree"},
+            {"workspaceId":"workspace:foreign","workingDirectory":"/fixture/foreign","displayName":"Foreign worktree"}
+        ]);
+        data["projectCoding"] = json!({"projectId":"project:one","reasonCode":"PROJECT_CODING_READ",
+            "revision":data["projectMemory"]["revision"], "teamIds":["team:map"],"workItemIds":[]});
+        data["teams"]["items"] = json!([
+            {"teamId":"team:map","name":"Report team","workspaceId":"workspace:map","status":"draft","tasks":[]},
+            {"teamId":"team:foreign","name":"FOREIGN TEAM","workspaceId":"workspace:foreign","tasks":[]}
+        ]);
+        data["projectGit"] = json!({"projectId":"project:two","workspaceId":"workspace:foreign",
+            "reasonCode":"PROJECT_GIT_READ","changes":{"branch":"FOREIGN BRANCH"}});
+        let ctx = egui::Context::default();
+        studio::install(&ctx);
+        let mut console = Console::default();
+        console.open_project_map("project:one");
+        click(
+            &ctx,
+            &mut console,
+            &data,
+            false,
+            "memory_control",
+            "Open code review",
+        );
+        assert!(matches!(console.project_map.view, MapView::Code));
+        let (_, labels) = render(&ctx, &mut console, &data, vec2(800.0, 560.0), false, vec![]);
+        assert!(labels.iter().any(|label| label == "Reports worktree"));
+        assert!(!labels.iter().any(|label| label.contains("FOREIGN BRANCH")));
+        let commands = click(
+            &ctx,
+            &mut console,
+            &data,
+            false,
+            "memory_control",
+            "Read Git changes",
+        );
+        assert_eq!(commands.len(), 1);
+        assert_eq!(commands[0].action, "project_git_read");
+        assert_eq!(commands[0].payload["projectId"], "project:one");
+        assert_eq!(commands[0].payload["workspaceId"], "workspace:map");
+        console.project_map.show(MapView::Teams);
+        let (_, labels) = render(&ctx, &mut console, &data, vec2(800.0, 560.0), false, vec![]);
+        assert!(labels.iter().any(|label| label == "Report team"));
+        assert!(!labels.iter().any(|label| label.contains("FOREIGN TEAM")));
+        console.project_map.show(MapView::Decisions);
+        let (commands, _) = render(&ctx, &mut console, &data, vec2(800.0, 560.0), false, vec![]);
+        assert_eq!(commands[0].action, "project_decisions_read");
+        assert_eq!(commands[0].payload["projectId"], "project:one");
     }
 
     #[test]

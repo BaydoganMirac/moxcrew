@@ -25,7 +25,9 @@ delivery, not only software architecture. Notes and generated suggestions remain
 context until explicitly accepted. Decisions stay scoped to their project.
 
 The native [Project map](state/native-project-map.md) provides a full-width view of
-resources, work and outputs, with a dedicated reader for the selected file version.
+resources, work and outputs, with a dedicated reader for the selected file version. The
+[project coding workbench](state/project-coding-workbench.md) keeps linked
+worktrees, coding tasks, teams, changes and project decisions in that project context.
 
 Chat starts with one message box and Send. Mox uses an available local connection
 automatically; provider selection is an optional secondary override. An explicit

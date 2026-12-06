@@ -82,6 +82,9 @@ impl Moxcrew {
                             scene == "project-map-reader",
                         );
                     }
+                    if scene.starts_with("coding-workbench-") {
+                        console.workbench_smoke(bridge.snapshot.as_ref().unwrap(), &scene);
+                    }
                     if scene.starts_with("studio-") {
                         if scene == "studio-system-check" {
                             bridge.system_check_smoke();
@@ -240,6 +243,51 @@ impl Moxcrew {
             smoke_capture_requested: false,
         }
     }
+}
+
+#[cfg(feature = "ui-smoke")]
+fn seed_coding_workbench(directory: &std::path::Path) {
+    use serde_json::json;
+    let path = directory.join("reports");
+    std::fs::create_dir(&path).unwrap();
+    let git = |args: &[&str]| {
+        assert!(std::process::Command::new("git")
+            .current_dir(&path)
+            .args(args)
+            .status()
+            .unwrap()
+            .success());
+    };
+    git(&["init", "-q", "-b", "main"]);
+    std::fs::write(path.join("csv.ts"), "export function downloadCsv(rows: ReportRow[]) {\n  const body = toCsv(rows);\n  return new Response(body, {\n    headers: { 'Content-Type': 'text/csv' },\n  });\n}\n").unwrap();
+    git(&["add", "--", "csv.ts"]);
+    git(&[
+        "-c",
+        "user.name=Moxcrew fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-qm",
+        "Initial CSV",
+    ]);
+    std::fs::write(path.join("csv.ts"), "export function downloadCsv(rows: ReportRow[]) {\n  const body = '\\uFEFF' + toCsv(rows);\n  return new Response(body, {\n    headers: { 'Content-Type': 'text/csv; charset=utf-8' },\n  });\n}\n").unwrap();
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+        let host = moxcrew_core::Host::open(directory.to_owned()).unwrap();
+        let run = |action, payload| host.action(action, command::Command::new(action, payload).payload);
+        let project = run("project_create", json!({"name":"Raporlama"})).await.unwrap();
+        let registration = run("workspace_register", json!({"workingDirectory":path,"displayName":"raporlama-web"})).await.unwrap();
+        let project_id = &project["projectId"];
+        let workspace = &registration["workspaceId"];
+        let revision = || host.snapshot().unwrap()["projectMemory"]["projects"][0]["revision"].clone();
+        assert_eq!(run("project_link_workspace", json!({"projectId":project_id,"workspaceId":workspace,"expectedProjectRevision":revision()})).await.unwrap()["outcome"], "applied");
+        assert_eq!(run("work_enqueue", json!({"title":"CSV’de Türkçe karakterleri düzelt","instruction":"Excel’de açılan CSV’ye UTF-8 desteği ekle. Türkçe karakterleri kontrol et.","workspaceId":workspace,"expectedProjectId":project_id})).await.unwrap()["outcome"], "applied");
+        assert_eq!(run("team_create", json!({"name":"CSV düzeltme ekibi","goal":"CSV dışa aktarmasını ve karakter kodlamasını kontrol et.","workspaceId":workspace,"expectedProjectId":project_id,"templateId":"product-feature","orchestratorPackId":"pack:orchestrator","workerPackIds":["pack:backend","pack:qa"],"settings":{"concurrency":1,"retryLimit":0,"timeoutMinutes":10,"failurePolicy":"stop"}})).await.unwrap()["reasonCode"], "TEAM_CREATED");
+        let sources = run("project_memory_read", json!({"projectId":project_id})).await.unwrap();
+        assert_eq!(run("project_decision_propose", json!({"projectId":project_id,"expectedProjectRevision":revision(),"title":"CSV için UTF-8 BOM kullan","context":"Türkçe karakterler elektronik tablo uygulamalarında bozuluyor.","decision":"CSV dışa aktarmasına UTF-8 BOM ekle.","rationale":"Excel dosya açarken UTF-8 kodlamasını tanısın.","consequences":"CSV okuyucuları için baştaki BOM’u kontrol et.","sources":[{"sourceId":sources["sources"][0]["sourceId"],"revision":sources["sources"][0]["revision"]}]})).await.unwrap()["outcome"], "applied");
+        host.shutdown().await;
+    });
 }
 
 #[cfg(feature = "ui-smoke")]
@@ -1259,6 +1307,9 @@ fn main() {
                 || scene.starts_with("project-map")
             {
                 seed_create_scene(&directory);
+            }
+            if scene.starts_with("coding-workbench-") {
+                seed_coding_workbench(&directory);
             }
             if scene.starts_with("quick-") {
                 seed_quick_start_scene(&directory, &scene);

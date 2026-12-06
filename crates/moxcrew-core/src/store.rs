@@ -911,6 +911,36 @@ impl Store {
             .and_then(|p| p["projectId"].as_str())
             .map(str::to_owned))
     }
+    pub(crate) fn coding_subjects(&self, payload: &Value) -> Result<Value> {
+        let state = self.guard()?;
+        self.ensure_unchanged(&state)?;
+        let memory = &state.projected["projectMemory"];
+        let project = &payload["projectId"];
+        if !project.is_string()
+            || !crate::work::array(memory, "projects")
+                .iter()
+                .any(|record| record["projectId"] == *project)
+        {
+            return Err(Error("PROJECT_NOT_FOUND".into()));
+        }
+        let mut work = Vec::new();
+        let mut teams = Vec::new();
+        for binding in crate::work::array(memory, "bindings")
+            .iter()
+            .filter(|b| b["projectId"] == *project)
+        {
+            if binding["subjectKind"] == "work" {
+                work.push(&binding["subjectId"]);
+            } else if binding["subjectKind"] == "team" {
+                teams.push(&binding["subjectId"]);
+            }
+        }
+        Ok(
+            serde_json::json!({"reasonCode":"PROJECT_CODING_READ","commandId":payload["commandId"],
+            "projectId":project,"revision":memory["revision"],"workItemIds":work,"teamIds":teams}),
+        )
+    }
+
     pub fn subject_project(&self, kind: &str, subject_id: &str) -> Result<Option<String>> {
         if !["work", "team"].contains(&kind) {
             return Err(Error("INVALID_PROJECT_SUBJECT".into()));

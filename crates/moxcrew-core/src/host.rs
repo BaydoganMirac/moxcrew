@@ -113,6 +113,8 @@ fn exact_action(action: &str, p: &Value) -> Result<()> {
                 "referencePaths",
             ],
             "project_chat_read" => &["projectId", "offset", "limit"],
+            "project_git_read" => &["projectId", "workspaceId"],
+            "project_coding_read" => &["projectId"],
             "project_crew_plan" => &["projectId", "instruction", "abilityId"],
             "project_crew_prepare" => &[
                 "projectId",
@@ -196,8 +198,15 @@ fn exact_action(action: &str, p: &Value) -> Result<()> {
             "memory_cloud_decision_read" => &["projectId", "decisionId", "revision"],
             "desktop_language" => &["language"],
             "desktop_motion" => &["reduceMotion"],
-            "work_enqueue" => &["title", "instruction", "workspaceId", "workingDirectory"],
-            "work_start" | "work_retry" | "work_remove" => &["workItemId", "expectedItemRevision"],
+            "work_enqueue" => &[
+                "title",
+                "instruction",
+                "workspaceId",
+                "workingDirectory",
+                "expectedProjectId",
+            ],
+            "work_start" => &["workItemId", "expectedItemRevision", "expectedProjectId"],
+            "work_retry" | "work_remove" => &["workItemId", "expectedItemRevision"],
             "work_cancel" => &["runId", "expectedRunRevision"],
             "pack_install" => &["manifest"],
             "pack_remove" => &["packId"],
@@ -207,10 +216,14 @@ fn exact_action(action: &str, p: &Value) -> Result<()> {
                 "workspaceId",
                 "templateId",
                 "orchestratorPackId",
+                "expectedProjectId",
                 "workerPackIds",
                 "settings",
             ],
-            "team_start" | "team_advance" | "team_cancel" => &["teamId", "expectedTeamRevision"],
+            "team_start" | "team_advance" => {
+                &["teamId", "expectedTeamRevision", "expectedProjectId"]
+            }
+            "team_cancel" => &["teamId", "expectedTeamRevision"],
             "team_cancel_agent" => &["teamId", "agentId", "expectedTeamRevision"],
             "team_approve" => &[
                 "teamId",
@@ -568,6 +581,12 @@ impl Host {
                 result = tokio::time::timeout(std::time::Duration::from_secs(3), self.search_shared_memory(&payload)) => result.unwrap_or_else(|_| Err(Error("MEMORY_UNAVAILABLE".into())))
             };
         }
+        if action == "project_git_read" {
+            if self.closing.load(Ordering::SeqCst) {
+                return Err(Error("HOST_CLOSING".into()));
+            }
+            return self.project_git_read(&payload).await;
+        }
         if crate::project_studio::is_read(action) {
             let stopped = self.shutdown_notify.notified();
             if self.closing.load(Ordering::SeqCst) {
@@ -591,6 +610,9 @@ impl Host {
         let _guard = self.operations.lock().await;
         if self.closing.load(Ordering::SeqCst) {
             return Err(Error("HOST_CLOSING".into()));
+        }
+        if action == "project_coding_read" {
+            return self.store.coding_subjects(&payload);
         }
         if action == "project_memory_read" {
             return self.store.read_memory(&payload);
@@ -801,6 +823,7 @@ impl Host {
                 return Err(Error("STALE_TEAM_REVISION".into()));
             }
         }
+        self.validate_coding_scope(action, p)?;
         match action {
             "project_crew_prepare" | "project_crew_start" | "project_crew_cancel" | "project_crew_retry" => self.crew_action(action, p).await,
             "project_chat_send"=>self.conversation_action(action,p).await,
@@ -827,9 +850,13 @@ impl Host {
                 let base=intent("enqueue_work",Value::Null,p);
                 let item=json!({"schemaVersion":1,"workItemId":format!("work:{}",text(&base,"intentId")?.trim_start_matches("cmd:")),
                     "title":text(p,"title")?.trim(),"instruction":text(p,"instruction")?.trim(),"providerId":"codex","workingDirectory":directory,"status":"queued","createdAt":base["createdAt"],"revision":1});
-                let workspaces=self.store.runtime_projections()?["workspaces"].clone();
-                let workspace_id=array(&workspaces,"items").iter().find(|w|w["workingDirectory"]==item["workingDirectory"]).and_then(|w|w["workspaceId"].as_str());
+                let snapshot=self.store.runtime_projections()?;
+                let workspace_id=array(&snapshot["workspaces"],"items").iter().find(|w|w["workingDirectory"]==item["workingDirectory"]).and_then(|w|w["workspaceId"].as_str());
                 let project=workspace_id.map(|id|self.store.workspace_project(id)).transpose()?.flatten();
+                if !p["expectedProjectId"].is_null() {
+                    let replay=self.coding_replay_project(&snapshot["work"],&base["intentId"],&item["workItemId"],"enqueue_work")?;
+                    crate::project_git::require_project(p,replay.as_deref().or(project.as_deref()))?;
+                }
                 let mut i=base;i["payload"]=json!({"workItem":item});self.apply_queue_intent_bound(i,project.as_deref())
             },
             "work_start"|"work_remove"=>self.apply_work_intent(intent(if action=="work_start" {"start_work"} else {"remove_queued_work"},json!({"workItemId":p["workItemId"],"expectedItemRevision":p["expectedItemRevision"]}),p)).await,

@@ -13,8 +13,10 @@ use std::{
 };
 use tokio::{runtime::Runtime, sync::mpsc, task::JoinHandle};
 
-const PRODUCTIVE_KEYS: [&str; 16] = [
+const PRODUCTIVE_KEYS: [&str; 18] = [
     "projectStudio",
+    "projectGit",
+    "projectCoding",
     "projectArtifact",
     "projectStudioReceipt",
     "projectStudioError",
@@ -34,6 +36,8 @@ const PRODUCTIVE_KEYS: [&str; 16] = [
 fn productive_key(action: &str) -> Option<&'static str> {
     Some(match action {
         "project_studio_read" => "projectStudio",
+        "project_git_read" => "projectGit",
+        "project_coding_read" => "projectCoding",
         "project_artifact_read" => "projectArtifact",
         "project_resource_read" => "projectResource",
         "project_artifact_visual_read" => "projectArtifactVisual",
@@ -115,6 +119,8 @@ fn memory_read(action: &str) -> bool {
             | "project_crew_messages_read"
             | "provider_connections_read"
             | "project_studio_read"
+            | "project_git_read"
+            | "project_coding_read"
             | "project_artifact_read"
             | "project_resource_read"
             | "project_artifact_visual_read"
@@ -1702,6 +1708,7 @@ impl Bridge {
                 "section",
                 "offset",
                 "resourceId",
+                "workspaceId",
                 "evidenceId",
                 "page",
                 "time",
@@ -1735,6 +1742,7 @@ impl Bridge {
             "section",
             "offset",
             "resourceId",
+            "workspaceId",
             "evidenceId",
             "page",
             "time",

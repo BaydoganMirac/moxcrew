@@ -1322,7 +1322,9 @@ impl Console {
                                 Tab::Create => self.create_studio(ui, snapshot, &mut commands),
                                 Tab::Projects => self.projects(ui, snapshot, &mut commands),
                                 Tab::Memory => self.project_memory(ui, snapshot, &mut commands),
-                                Tab::Decisions => self.decision_panel(ui, snapshot, &mut commands),
+                                Tab::Decisions => {
+                                    self.decision_panel(ui, snapshot, &mut commands, false)
+                                }
                                 Tab::Work => self.work_panel(ui, snapshot, &mut commands),
                                 Tab::Teams => {
                                     self.crew_hub(ui, snapshot, &mut commands);
@@ -2679,7 +2681,13 @@ impl Console {
         }
     }
 
-    fn decision_panel(&mut self, ui: &mut Ui, snapshot: &Value, commands: &mut Vec<Command>) {
+    fn decision_panel(
+        &mut self,
+        ui: &mut Ui,
+        snapshot: &Value,
+        commands: &mut Vec<Command>,
+        fixed_project: bool,
+    ) {
         let projects = array(&snapshot["projectMemory"]["projects"]);
         if projects.is_empty() {
             self.extraction.consent = false;
@@ -2693,17 +2701,19 @@ impl Console {
         if self.decisions.project.is_empty() && projects.len() == 1 {
             self.decisions.select(text(&projects[0], "projectId"));
         }
-        let previous = self.decisions.project.clone();
-        project_switcher(
-            ui,
-            "decision-project",
-            &mut self.decisions.project,
-            projects,
-        );
-        if self.decisions.project != previous {
-            let selected = self.decisions.project.clone();
-            self.decisions.project = previous;
-            self.decisions.select(&selected);
+        if !fixed_project {
+            let previous = self.decisions.project.clone();
+            project_switcher(
+                ui,
+                "decision-project",
+                &mut self.decisions.project,
+                projects,
+            );
+            if self.decisions.project != previous {
+                let selected = self.decisions.project.clone();
+                self.decisions.project = previous;
+                self.decisions.select(&selected);
+            }
         }
         let Some(project) = projects
             .iter()
@@ -2764,12 +2774,14 @@ impl Console {
             }
             if control(ui, "Open project sources", true).clicked() {
                 self.memory.select(&self.decisions.project);
+                self.project_map.close();
                 self.tab = Tab::Memory;
             }
             if control(ui, "Drafting settings", true).clicked() {
                 self.memory.select(&self.decisions.project);
                 self.extraction.consent = false;
                 self.extraction.setup_open = true;
+                self.project_map.close();
                 self.tab = Tab::Memory;
             }
         });
@@ -3926,7 +3938,6 @@ impl Console {
         }
     }
     fn work_list(&mut self, ui: &mut Ui, snapshot: &Value, commands: &mut Vec<Command>) {
-        let ready = codex_ready(snapshot);
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new(t(ui, "Task queue"))
@@ -4007,25 +4018,7 @@ impl Console {
                 }
                 ui.collapsing(t(ui, "Local task details"),|ui| {ui.monospace(text(item,"workingDirectory"));ui.label(text(item,"instruction"));if let Some(run)=run {ui.monospace(localized_format!(ui, "Run {0}. Turn {1}.",text(run,"runId"),text(run,"providerTurnId")));}});
                 ui.add_space(8.0);
-                let start_ready = if text(item,"status") == "queued" {
-                    create::job_start_scope(snapshot,text(item,"workItemId")).is_none_or(|(project,ability)| {
-                        self.start_readiness_preflight(ui,snapshot,commands,project,&[ability])
-                    })
-                } else { true };
-                ui.horizontal_wrapped(|ui| {
-                    if text(item,"status")=="queued" {
-                        action(ui,commands,"Start Codex","work_start",start_ready&&ready&&revision(item)>0,||json!({"workItemId":item["workItemId"],"expectedItemRevision":item["revision"]}));
-                        action(ui,commands,"Remove","work_remove",revision(item)>0,||json!({"workItemId":item["workItemId"],"expectedItemRevision":item["revision"]}));
-                    }
-                    if matches!(text(item,"status"),"failed"|"interrupted"|"blocked") {
-                        action(ui,commands,"Queue retry","work_retry",revision(item)>0,||json!({"workItemId":item["workItemId"],"expectedItemRevision":item["revision"]}));
-                    }
-                    if let Some(run)=run.filter(|r|text(r,"status")=="running") {
-                        let owned=run["ownerEpoch"]==snapshot["hostEpoch"];
-                        action(ui,commands,"Cancel run","work_cancel",ready&&owned&&revision(run)>0,||json!({"runId":run["runId"],"expectedRunRevision":run["revision"]}));
-                        if !owned {hint(ui,"Control belongs to an earlier host session. Refresh to reconcile safely.");}
-                    }
-                });
+                self.work_controls(ui, snapshot, commands, item, run, None);
             }));
             ui.add_space(12.0);
         }
@@ -4044,6 +4037,44 @@ impl Console {
                     ui.label(t(ui, text(r, "reasonCode")));
                     hint(ui, &format_time(ui, text(r, "completedAt")));
                 });
+            }
+        });
+    }
+    fn work_controls(
+        &mut self,
+        ui: &mut Ui,
+        snapshot: &Value,
+        commands: &mut Vec<Command>,
+        item: &Value,
+        run: Option<&Value>,
+        project: Option<&str>,
+    ) {
+        let ready = codex_ready(snapshot);
+        let start_ready = if text(item, "status") == "queued" {
+            create::job_start_scope(snapshot, text(item, "workItemId")).is_none_or(
+                |(project, ability)| {
+                    self.start_readiness_preflight(ui, snapshot, commands, project, &[ability])
+                },
+            )
+        } else {
+            true
+        };
+        ui.horizontal_wrapped(|ui| {
+            if text(item,"status")=="queued" {
+                action(ui,commands,"Start Codex","work_start",start_ready&&ready&&revision(item)>0,||{
+                let mut payload = json!({"workItemId":item["workItemId"],"expectedItemRevision":item["revision"]});
+                if let Some(project) = project { payload["expectedProjectId"] = json!(project); }
+                payload
+            });
+                action(ui,commands,"Remove","work_remove",revision(item)>0,||json!({"workItemId":item["workItemId"],"expectedItemRevision":item["revision"]}));
+            }
+            if matches!(text(item,"status"),"failed"|"interrupted"|"blocked") {
+                action(ui,commands,"Queue retry","work_retry",revision(item)>0,||json!({"workItemId":item["workItemId"],"expectedItemRevision":item["revision"]}));
+            }
+            if let Some(run)=run.filter(|r|text(r,"status")=="running") {
+                let owned=run["ownerEpoch"]==snapshot["hostEpoch"];
+                action(ui,commands,"Cancel run","work_cancel",ready&&owned&&revision(run)>0,||json!({"runId":run["runId"],"expectedRunRevision":run["revision"]}));
+                if !owned {hint(ui,"Control belongs to an earlier host session. Refresh to reconcile safely.");}
             }
         });
     }
@@ -4116,36 +4147,7 @@ impl Console {
 
     fn teams(&mut self, ui: &mut Ui, snapshot: &Value, commands: &mut Vec<Command>) {
         let teams = items(&snapshot["teams"]);
-        egui::CollapsingHeader::new(t(ui, "Form a local team"))
-            .default_open(teams.is_empty())
-            .show(ui, |ui| {
-                card(ui, |ui| {
-                    if ui.available_width() >= 780.0 {
-                        ui.columns(2, |columns| {
-                            self.team_direction(&mut columns[0], snapshot);
-                            self.team_roles(&mut columns[1], snapshot);
-                        });
-                    } else {
-                        self.team_direction(ui, snapshot);
-                        ui.add_space(16.0);
-                        self.team_roles(ui, snapshot);
-                    }
-                    ui.add_space(16.0);
-                    if submit(ui, "Create team plan", "team_create") {
-                        match self.team.payload(snapshot) {
-                            Ok(payload) => {
-                                commands.push(Command::new("team_create", payload));
-                                self.form_error = None;
-                            }
-                            Err(e) => self.form_error = Some(e),
-                        }
-                    }
-                    hint(
-                        ui,
-                        "The team is saved as a draft. Review it before starting.",
-                    );
-                })
-            });
+        self.coding_team_form(ui, snapshot, commands, None, teams.is_empty());
         ui.add_space(16.0);
         if teams.is_empty() {
             empty(
@@ -4155,20 +4157,146 @@ impl Console {
             );
         }
         for team in teams {
-            ui.push_id(text(team,"teamId"),|ui|studio::ledger_row(ui,state_accent(ui,text(team,"status")),false,|ui| {
-            ui.horizontal_wrapped(|ui|{ui.label(studio::title(text(team,"name"),20.0));status(ui,text(team,"status"));});
-            ui.label(text(team,"goal"));hint(ui,&localized_format!(ui, "{0}. Concurrency {1}. {2} retries.",t(ui,&text(team,"templateId").replace('-'," ")),team["settings"]["concurrency"],team["settings"]["retryLimit"]));
-            ui.add_space(12.0);
-            let active=matches!(text(team,"status"),"active"|"waiting");
-            ui.horizontal_wrapped(|ui| {
-                if text(team,"status")=="draft" {action(ui,commands,"Start team","team_start",codex_ready(snapshot)&&revision(team)>0,||team_target(team));}
-                if active {action(ui,commands,"Run ready work","team_advance",revision(team)>0,||team_target(team));action(ui,commands,"Cancel team","team_cancel",revision(team)>0,||team_target(team));}
+            ui.push_id(text(team, "teamId"), |ui| {
+                studio::ledger_row(ui, state_accent(ui, text(team, "status")), false, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(studio::title(text(team, "name"), 20.0));
+                        status(ui, text(team, "status"));
+                    });
+                    ui.label(text(team, "goal"));
+                    self.coding_team_record(ui, snapshot, commands, team, None);
+                })
             });
-            ui.add_space(12.0);
-            for task in array(&team["tasks"]) {ui.push_id(text(task,"taskId"),|ui| {
+            ui.add_space(16.0);
+        }
+    }
+
+    fn coding_team_form(
+        &mut self,
+        ui: &mut Ui,
+        snapshot: &Value,
+        commands: &mut Vec<Command>,
+        scope: Option<(&str, &[&Value])>,
+        default_open: bool,
+    ) {
+        if scope.is_some_and(|(_, folders)| folders.is_empty()) {
+            hint(ui, "Link a Git worktree to create a coding team.");
+            return;
+        }
+        egui::CollapsingHeader::new(t(ui, "Form a local team"))
+            .default_open(default_open)
+            .show(ui, |ui| {
+                card(ui, |ui| {
+                    if ui.available_width() >= 780.0 {
+                        ui.columns(2, |columns| {
+                            self.team_direction(
+                                &mut columns[0],
+                                snapshot,
+                                scope.map(|(_, worktrees)| worktrees),
+                            );
+                            self.team_roles(&mut columns[1], snapshot);
+                        });
+                    } else {
+                        self.team_direction(ui, snapshot, scope.map(|(_, worktrees)| worktrees));
+                        ui.add_space(16.0);
+                        self.team_roles(ui, snapshot);
+                    }
+                    ui.add_space(16.0);
+                    if submit(ui, "Create team plan", "team_create") {
+                        match self.team.payload(snapshot) {
+                            Ok(mut payload) => {
+                                if let Some((project, _)) = scope {
+                                    payload["expectedProjectId"] = json!(project);
+                                }
+                                commands.push(Command::new("team_create", payload));
+                                self.form_error = None;
+                            }
+                            Err(e) => self.form_error = Some(e),
+                        }
+                    }
+                    if scope.is_some() {
+                        if let Some(error) = self.form_error {
+                            ui.colored_label(colors(ui).danger, t(ui, error));
+                        }
+                    }
+                    hint(
+                        ui,
+                        "The team is saved as a draft. Review it before starting.",
+                    );
+                })
+            });
+    }
+
+    fn coding_team_record(
+        &mut self,
+        ui: &mut Ui,
+        snapshot: &Value,
+        commands: &mut Vec<Command>,
+        team: &Value,
+        project: Option<&str>,
+    ) {
+        hint(
+            ui,
+            &localized_format!(
+                ui,
+                "{0}. Concurrency {1}. {2} retries.",
+                t(ui, &text(team, "templateId").replace('-', " ")),
+                team["settings"]["concurrency"],
+                team["settings"]["retryLimit"]
+            ),
+        );
+        ui.add_space(12.0);
+        let active = matches!(text(team, "status"), "active" | "waiting");
+        ui.horizontal_wrapped(|ui| {
+            if text(team, "status") == "draft" {
+                action(
+                    ui,
+                    commands,
+                    "Start team",
+                    "team_start",
+                    codex_ready(snapshot) && revision(team) > 0,
+                    || {
+                        let mut target = team_target(team);
+                        if let Some(project) = project {
+                            target["expectedProjectId"] = json!(project);
+                        }
+                        target
+                    },
+                );
+            }
+            if active {
+                action(
+                    ui,
+                    commands,
+                    "Run ready work",
+                    "team_advance",
+                    revision(team) > 0,
+                    || {
+                        let mut target = team_target(team);
+                        if let Some(project) = project {
+                            target["expectedProjectId"] = json!(project);
+                        }
+                        target
+                    },
+                );
+                action(
+                    ui,
+                    commands,
+                    "Cancel team",
+                    "team_cancel",
+                    revision(team) > 0,
+                    || team_target(team),
+                );
+            }
+        });
+        ui.add_space(12.0);
+        for task in array(&team["tasks"]) {
+            ui.push_id(text(task,"taskId"),|ui| {
                 let agent=array(&team["agents"]).iter().find(|a|a["agentId"]==task["agentId"]);
+                let start_failed = task["status"] == "queued" && array(&snapshot["work"]["receipts"]).iter().rev().find(|r|r["commandType"]=="start_work" && r["workItemId"]==task["workItemId"]).is_some_and(|r|r["outcome"]!="applied");
+                if project.is_some() && !start_failed && !matches!(text(task,"status"),"waiting_question"|"waiting_approval") { return; }
                 ui.separator();ui.horizontal_wrapped(|ui|{ui.strong(task_title(ui,task,team,agent));status(ui,text(task,"status"));});
-                if task["status"] == "queued" && array(&snapshot["work"]["receipts"]).iter().rev().find(|r|r["commandType"]=="start_work" && r["workItemId"]==task["workItemId"]).is_some_and(|r|r["outcome"]!="applied") {
+                if start_failed {
                     hint(ui,"Start failed. Fix the provider connection, then start this task from Work. Automatic retries are paused.");
                 }
                 hint(ui,&localized_format!(ui, "{0}. Attempt {1}/{2}.",agent.map(|a|catalog_text(ui,&a["pack"],"name")).unwrap_or_else(||t(ui,"Unassigned")),task["attempt"],task["maxAttempts"]));
@@ -4187,19 +4315,17 @@ impl Console {
                         action(ui,commands,"Reject","team_approve",valid,||json!({"teamId":team["teamId"],"expectedTeamRevision":team["revision"],"taskId":task["taskId"],"decision":"rejected","note":note.trim()}));
                     });
                 }
-            });}
-            ui.add_space(12.0);
-            ui.collapsing(t(ui, "Agents and controls"),|ui|for agent in array(&team["agents"]) {ui.push_id(text(agent,"agentId"),|ui| {
+            });
+        }
+        ui.add_space(12.0);
+        ui.collapsing(t(ui, "Agents and controls"),|ui|for agent in array(&team["agents"]) {ui.push_id(text(agent,"agentId"),|ui| {
                 ui.horizontal_wrapped(|ui| {ui.strong(catalog_text(ui,&agent["pack"],"name"));status(ui,text(agent,"status"));
                     if active&&agent["agentId"]!=team["orchestratorAgentId"]&&!matches!(text(agent,"status"),"completed"|"cancelled") {action(ui,commands,"Cancel agent","team_cancel_agent",revision(team)>0,||json!({"teamId":team["teamId"],"expectedTeamRevision":team["revision"],"agentId":agent["agentId"]}));}
                 });
             });});
-        }));
-            ui.add_space(16.0);
-        }
     }
 
-    fn team_direction(&mut self, ui: &mut Ui, snapshot: &Value) {
+    fn team_direction(&mut self, ui: &mut Ui, snapshot: &Value, worktrees: Option<&[&Value]>) {
         ui.label(
             RichText::new(t(ui, "01 / Direction"))
                 .size(12.0)
@@ -4207,7 +4333,29 @@ impl Console {
         );
         ui.add_space(12.0);
         field(ui, "Team name", &mut self.team.name, 80, false);
-        choose_workspace(ui, "team-project", &mut self.team.workspace, snapshot);
+        if let Some(worktrees) = worktrees {
+            if !worktrees
+                .iter()
+                .any(|workspace| workspace["workspaceId"] == self.team.workspace)
+            {
+                self.team.workspace = if worktrees.len() == 1 {
+                    text(worktrees[0], "workspaceId").into()
+                } else {
+                    String::new()
+                };
+            }
+            choose_refs(
+                ui,
+                "team-project",
+                "Git worktree",
+                &mut self.team.workspace,
+                worktrees,
+                ("workspaceId", "displayName"),
+                true,
+            );
+        } else {
+            choose_workspace(ui, "team-project", &mut self.team.workspace, snapshot);
+        }
         choose(
             ui,
             "team-template",

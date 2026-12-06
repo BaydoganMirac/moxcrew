@@ -156,6 +156,18 @@ completed exports atomically and preserves a destination that appears during a s
 Canceling the dialog changes nothing. Retries use a fresh job directory and
 retain the original Project and earlier outputs. Unsent text is session-only.
 
+### Import a GitHub repository
+
+Install Git and [GitHub CLI](https://cli.github.com/) for GitHub imports. Sign in
+with `gh auth login --hostname github.com --web`. In a project's folders or an
+empty Code screen, choose **Choose from GitHub**. Confirm the displayed account,
+select a repository and choose a local parent folder. **Clone and link** creates
+or reuses the matching worktree and links it to the project. Open Code to queue
+work when the link has been accepted.
+
+Private repositories use the permissions of the active GitHub CLI session.
+Locally registered Git folders already work through the folder controls.
+
 ### Coding task with Quick start
 
 Projects offers **Quick start / Hızlı Başlangıç**, with Mox

@@ -1,8 +1,11 @@
+#[path = "github_import.rs"]
+mod github_import;
 use crate::command::{Command, Notice, NoticeKind};
 use crate::folder;
 use crate::i18n::{self, Language};
 use crate::studio;
 use eframe::egui::{self, Color32, RichText, Ui};
+use github_import::GithubImport;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
@@ -765,6 +768,7 @@ pub struct Console {
     new_project_open: bool,
     registration_project: Option<String>,
     folder_request: Option<folder::Target>,
+    github_import: GithubImport,
     pub notice_action: Option<NoticeAction>,
     hold_automatic_reads: bool,
     command_busy: bool,
@@ -907,6 +911,7 @@ impl Console {
 
     pub fn folder_path(&self, target: folder::Target) -> &str {
         match target {
+            folder::Target::GithubParent => &self.github_import.parent,
             folder::Target::Registration => &self.project_path,
             folder::Target::Task => &self.work.path,
         }
@@ -918,6 +923,7 @@ impl Console {
         };
         self.form_error = None;
         match target {
+            folder::Target::GithubParent => self.github_import.parent = selection.path,
             folder::Target::Registration => {
                 let old_name = std::path::Path::new(&self.project_path)
                     .file_name()
@@ -993,6 +999,7 @@ impl Console {
         let mut commands = Vec::new();
         if self.project_map.is_open() {
             self.show_project_map(ui, snapshot, &mut commands, notice, can_retry);
+            self.github_import_dialog(ui, snapshot, &mut commands);
             return commands;
         }
         let reveal_navigation = self.navigation_tab != Some(self.tab);
@@ -1341,6 +1348,7 @@ impl Console {
                         });
                 }
             });
+        self.github_import_dialog(ui, snapshot, &mut commands);
         if self.registration_open {
             let id = egui::Id::new("register-folder");
             let modal = egui::Modal::new(id)
@@ -1947,11 +1955,16 @@ impl Console {
                     );
                     hint(ui, "Choose the Git repository where your agents will work.");
                     ui.add_space(8.0);
-                    if submit(ui, "Choose folder", "folder_picker") {
-                        self.registration_project = Some(text(project, "projectId").to_owned());
-                        self.folder_request = Some(folder::Target::Registration);
-                        self.form_error = None;
-                    }
+                    ui.horizontal_wrapped(|ui| {
+                        if submit(ui, "Choose folder", "folder_picker") {
+                            self.registration_project = Some(text(project, "projectId").to_owned());
+                            self.folder_request = Some(folder::Target::Registration);
+                            self.form_error = None;
+                        }
+                        if control(ui, "Choose from GitHub", studio::commands_ready(ui)).clicked() {
+                            self.open_github_import(text(project, "projectId"));
+                        }
+                    });
                 });
         } else {
             for id in array(&project["workspaceIds"]) {
@@ -1965,10 +1978,15 @@ impl Console {
                 }
                 ui.add_space(4.0);
             }
-            if control(ui, "Add another folder", true).clicked() {
-                self.registration_project = Some(text(project, "projectId").to_owned());
-                self.folder_request = Some(folder::Target::Registration);
-            }
+            ui.horizontal_wrapped(|ui| {
+                if control(ui, "Add another folder", true).clicked() {
+                    self.registration_project = Some(text(project, "projectId").to_owned());
+                    self.folder_request = Some(folder::Target::Registration);
+                }
+                if control(ui, "Choose from GitHub", studio::commands_ready(ui)).clicked() {
+                    self.open_github_import(text(project, "projectId"));
+                }
+            });
         }
         let available: Vec<_> = workspaces
             .iter()

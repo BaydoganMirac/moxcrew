@@ -13,9 +13,11 @@ use std::{
 };
 use tokio::{runtime::Runtime, sync::mpsc, task::JoinHandle};
 
-const PRODUCTIVE_KEYS: [&str; 18] = [
+const PRODUCTIVE_KEYS: [&str; 20] = [
     "projectStudio",
     "projectGit",
+    "githubRepositories",
+    "githubRepoImport",
     "projectCoding",
     "projectArtifact",
     "projectStudioReceipt",
@@ -36,6 +38,8 @@ const PRODUCTIVE_KEYS: [&str; 18] = [
 fn productive_key(action: &str) -> Option<&'static str> {
     Some(match action {
         "project_studio_read" => "projectStudio",
+        "github_repositories_read" => "githubRepositories",
+        "github_repo_import" => "githubRepoImport",
         "project_git_read" => "projectGit",
         "project_coding_read" => "projectCoding",
         "project_artifact_read" => "projectArtifact",
@@ -119,6 +123,7 @@ fn memory_read(action: &str) -> bool {
             | "project_crew_messages_read"
             | "provider_connections_read"
             | "project_studio_read"
+            | "github_repositories_read"
             | "project_git_read"
             | "project_coding_read"
             | "project_artifact_read"
@@ -382,6 +387,13 @@ impl Bridge {
         let mut snapshot = self.snapshot.clone().unwrap();
         let project = snapshot["projectMemory"]["projects"][0]["projectId"].clone();
         self.productive_project = Some(project.clone());
+        if scene == "github-picker" {
+            self.productive_pages.insert("githubRepositories", serde_json::json!({"reasonCode":"GITHUB_REPOSITORIES_READ",
+                "projectId":project,"commandId":"cmd:github-smoke","account":{"id":1,"login":"demo-account"},"page":1,
+                "repositories":[{"id":10,"name":"example-team/reporting","private":true},{"id":11,"name":"example-team/docs","private":false}]}));
+            self.apply_snapshot(Ok(snapshot));
+            return;
+        }
         let host = self.host.lock().unwrap().as_ref().cloned().unwrap();
         let page = self
             .runtime
@@ -1623,6 +1635,12 @@ impl Bridge {
         let output = self.output.clone();
         self.picker = Some(self.runtime.spawn(async move {
             let selection = match choice.await {
+                Some(path) if target == folder::Target::GithubParent => {
+                    path.to_str().map(|path| folder::Selection {
+                        path: path.into(),
+                        problem: None,
+                    })
+                }
                 Some(path) => Some(folder::check(path).await),
                 None => None,
             };
@@ -1765,7 +1783,7 @@ impl Bridge {
         if result.is_err() {
             self.productive_pages.insert(error_key, scoped.clone());
         }
-        if result.is_ok() || !memory_read(command.action) {
+        if result.is_ok() || !memory_read(command.action) || key == "githubRepositories" {
             self.productive_pages.insert(key, scoped.clone());
         }
         if key == "projectArtifactOpen" && result.is_ok() {

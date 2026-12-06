@@ -46,6 +46,9 @@ impl Console {
                 ui,
                 "Link a Git worktree to queue coding tasks and review changes.",
             );
+            if control(ui, "Choose from GitHub", studio::commands_ready(ui)).clicked() {
+                self.open_github_import(project);
+            }
             if control(ui, "Manage project folders", true).clicked() {
                 self.project_map.close();
                 self.tab = Tab::Projects;

@@ -792,7 +792,7 @@ impl Default for Programs {
         }
     }
 }
-fn discover(name: &str) -> PathBuf {
+pub(crate) fn discover(name: &str) -> PathBuf {
     let mut dirs: Vec<PathBuf> =
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect();
     #[cfg(unix)]

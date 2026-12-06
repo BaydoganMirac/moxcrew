@@ -51,6 +51,7 @@
 | Desktop composition and artifact cleanup | Implemented; 229 tests, 17 final native captures; visual direction awaits owner judgment | 2026-10-25 | [desktop-composition-and-cleanup.md](desktop-composition-and-cleanup.md) |
 | Distinctive desktop workbench | Implemented; 230 tests, strict Clippy and native normal/minimum/plan captures; owner visual judgment pending | 2026-11-04 | [distinctive-desktop-workbench.md](distinctive-desktop-workbench.md) |
 | Distinctive desktop flows | Implemented; 231 tests, strict Clippy and 12 native route captures; owner visual judgment pending | 2026-11-04 | [distinctive-desktop-flows.md](distinctive-desktop-flows.md) |
+| GitHub project import | Implemented with the local GitHub CLI account and existing workspace/link receipts | 2026-12-06 | [github-project-import.md](github-project-import.md) |
 | GitHub product surface | Implemented; marketing README, current native screenshots, aligned package/About metadata and full workspace verification | 2026-11-04 | [github-product-surface.md](github-product-surface.md) |
 | Moxcrew 0.12.0 Public Preview | Published for macOS/Linux with verified installers and checksums; Windows withheld pending native gates | 2026-11-04 | [public-preview-release.md](public-preview-release.md) |
 | Repeatable Public Preview release | Exact version-tagged macOS/Linux installer publication and checksum workflow locally verified; next tag not published | 2026-11-05 | [repeatable-public-preview-release.md](repeatable-public-preview-release.md) |

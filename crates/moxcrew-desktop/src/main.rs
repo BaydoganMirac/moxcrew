@@ -82,6 +82,10 @@ impl Moxcrew {
                             scene == "project-map-reader",
                         );
                     }
+                    if scene == "github-picker" {
+                        bridge.productive_smoke(&scene);
+                        console.github_import_smoke(bridge.snapshot.as_ref().unwrap());
+                    }
                     if scene.starts_with("coding-workbench-") {
                         console.workbench_smoke(bridge.snapshot.as_ref().unwrap(), &scene);
                     }
@@ -1219,7 +1223,15 @@ impl eframe::App for Moxcrew {
                 if let Some(target) = self.console.take_folder_request() {
                     let mut dialog = rfd::AsyncFileDialog::new()
                         .set_title(
-                            i18n::tr(language, "Choose your Git repository folder").into_owned(),
+                            i18n::tr(
+                                language,
+                                if target == folder::Target::GithubParent {
+                                    "Choose where to clone"
+                                } else {
+                                    "Choose your Git repository folder"
+                                },
+                            )
+                            .into_owned(),
                         )
                         .set_can_create_directories(false)
                         .set_parent(frame);
@@ -1310,6 +1322,9 @@ fn main() {
             }
             if scene.starts_with("coding-workbench-") {
                 seed_coding_workbench(&directory);
+            }
+            if scene == "github-picker" {
+                seed_quick_start_scene(&directory, "quick-folder");
             }
             if scene.starts_with("quick-") {
                 seed_quick_start_scene(&directory, &scene);

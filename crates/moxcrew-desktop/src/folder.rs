@@ -4,6 +4,7 @@ use std::path::PathBuf;
 pub enum Target {
     Registration,
     Task,
+    GithubParent,
 }
 
 #[derive(Clone, Debug)]

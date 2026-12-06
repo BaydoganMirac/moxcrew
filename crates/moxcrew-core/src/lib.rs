@@ -10,6 +10,7 @@ pub mod desktop_login;
 mod desktop_preferences;
 pub mod domain;
 pub mod extraction;
+mod github_import;
 mod host;
 pub mod locales;
 mod production;

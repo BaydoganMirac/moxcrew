@@ -113,6 +113,15 @@ fn exact_action(action: &str, p: &Value) -> Result<()> {
                 "referencePaths",
             ],
             "project_chat_read" => &["projectId", "offset", "limit"],
+            "github_repositories_read" => &["projectId", "page"],
+            "github_repo_import" => &[
+                "projectId",
+                "expectedProjectRevision",
+                "accountId",
+                "repositoryId",
+                "repository",
+                "parentDirectory",
+            ],
             "project_git_read" => &["projectId", "workspaceId"],
             "project_coding_read" => &["projectId"],
             "project_crew_plan" => &["projectId", "instruction", "abilityId"],
@@ -579,6 +588,29 @@ impl Host {
             return tokio::select! {
                 _ = stopped => Err(Error("HOST_CLOSING".into())),
                 result = tokio::time::timeout(std::time::Duration::from_secs(3), self.search_shared_memory(&payload)) => result.unwrap_or_else(|_| Err(Error("MEMORY_UNAVAILABLE".into())))
+            };
+        }
+        if matches!(action, "github_repositories_read" | "github_repo_import") {
+            let stopped = self.shutdown_notify.notified();
+            if self.closing.load(Ordering::SeqCst) {
+                return Err(Error("HOST_CLOSING".into()));
+            }
+            let cli = crate::github_import::GithubCli::default();
+            let budget = std::time::Duration::from_secs(if action == "github_repo_import" {
+                150
+            } else {
+                40
+            });
+            let run = async {
+                if action == "github_repo_import" {
+                    self.github_repo_import(&payload, &cli).await
+                } else {
+                    self.github_repositories_read(&payload, &cli).await
+                }
+            };
+            return tokio::select! {
+                _ = stopped => Err(Error("HOST_CLOSING".into())),
+                result = tokio::time::timeout(budget, run) => result.unwrap_or_else(|_| Err(Error("GITHUB_REQUEST_TIMEOUT".into())))
             };
         }
         if action == "project_git_read" {
@@ -1125,7 +1157,7 @@ impl Host {
         Ok(json!({"schemaVersion":1,"localSignedOut":true,"remoteRevoked":remote}))
     }
 
-    async fn workspace_action(&self, action: &str, p: &Value) -> Result<Value> {
+    pub(crate) async fn workspace_action(&self, action: &str, p: &Value) -> Result<Value> {
         let mut request = if action == "workspace_register" {
             let base = intent("register_workspace", Value::Null, p);
             let directory = text(p, "workingDirectory")?;

@@ -31,7 +31,11 @@ Cloud projection remain in place. Worktree patches stay in the desktop session.
   bytes and a real Git patch. An installed stable Codex 0.174.0 could not launch
   app-server because its SQLite directory was read-only in the test environment.
 - Workspace checks reproduced two earlier process-reaping timeouts in
-  `provider_extraction`. The checked-out repository has no release workflows.
-  Native macOS and Windows installer checks remain pending.
+  `provider_extraction`. All five extraction checks passed after the test runner
+  reaped orphaned fixture children. The repository has no release workflows.
+- The Linux x64 Debian test package built from `c803d47` was unpacked and its
+  executable matched the release build. It presented a native window and closed
+  normally in a disposable profile. Native macOS and Windows installer checks
+  remain pending.
 
 [Plan](../plans/0113-project-workbench.md) · [ADR 0060](../decisions/0060-project-coding-workbench.md)

@@ -1,0 +1,2 @@
+04f9c133c7422c3a11af2584df3c1194c0f12c7642fce2276c4dd1b7665c5cde  Moxcrew_0.13.4_linux_x86_64.AppImage
+93a6b2a02bb22840f58b3dd2184d478e8f6af0965faa2aa07c3054b6c09d54da  Moxcrew_0.13.4_linux_x86_64.deb

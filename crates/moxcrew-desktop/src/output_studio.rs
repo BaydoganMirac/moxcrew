@@ -23,7 +23,7 @@ struct ArtifactResourceRequest {
     epoch: Option<Value>,
 }
 
-type ArtifactKey = (String, String, String);
+pub(super) type ArtifactKey = (String, String, String);
 type ComparisonCacheKey = (String, String, String, String);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,7 +117,7 @@ fn safe_png(bytes: &[u8]) -> bool {
     let height = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
     width > 0 && height > 0 && width <= 4096 && height <= 4096
 }
-fn artifact_key(artifact: &Value) -> ArtifactKey {
+pub(super) fn artifact_key(artifact: &Value) -> ArtifactKey {
     (
         text(artifact, "workItemId").into(),
         text(artifact, "path").into(),
@@ -183,7 +183,7 @@ fn selected_artifact<'a>(state: &CreateState, snapshot: &'a Value) -> Option<&'a
         .iter()
         .find(|artifact| artifact_key(artifact) == *key)
 }
-fn artifact_preview<'a>(
+pub(super) fn artifact_preview<'a>(
     state: &CreateState,
     snapshot: &'a Value,
     artifact: &Value,
@@ -560,6 +560,13 @@ fn connection_fields(
     );
     if save_inside {
         save_connection(ui, state, project, commands, false);
+    }
+}
+
+impl StudioState {
+    pub(super) fn reset_preview_position(&mut self) {
+        self.page = 0;
+        self.section.clear();
     }
 }
 
@@ -1456,7 +1463,7 @@ impl Console {
             }
         });
     }
-    fn studio_artifact_review(
+    pub(super) fn studio_artifact_review(
         &mut self,
         ui: &mut Ui,
         page: &Value,
@@ -1561,7 +1568,8 @@ impl Console {
         #[cfg(not(test))]
         let _ = card;
     }
-    fn use_visual_in_chat(&mut self, artifact: &Value, section: String) {
+    pub(super) fn use_visual_in_chat(&mut self, artifact: &Value, section: String) {
+        self.project_map.close();
         let key = (self.create.project.clone(), self.create.ability.clone());
         self.create.capabilities.selection.insert(
             key,
@@ -1576,7 +1584,7 @@ impl Console {
         self.create.crew.single = false;
         self.create.select_productive_view(0);
     }
-    fn studio_visual_preview(
+    pub(super) fn studio_visual_preview(
         &mut self,
         ui: &mut Ui,
         snapshot: &Value,
@@ -1745,7 +1753,7 @@ impl Console {
             ),
         }
     }
-    fn studio_resources(
+    pub(super) fn studio_resources(
         &mut self,
         ui: &mut Ui,
         snapshot: &Value,

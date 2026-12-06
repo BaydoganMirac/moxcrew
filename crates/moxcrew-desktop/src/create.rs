@@ -14,7 +14,10 @@ mod conversation;
 mod crew;
 #[path = "output_studio.rs"]
 mod output_studio;
+#[path = "project_map.rs"]
+mod project_map;
 pub use output_studio::{DeliveryExportRequest, StudioPathKind, StudioPathRequest};
+pub(super) use project_map::ProjectMap;
 
 pub(super) fn can_attempt_provider(snapshot: &Value, id: &str) -> bool {
     connect::can_attempt_provider(snapshot, id)

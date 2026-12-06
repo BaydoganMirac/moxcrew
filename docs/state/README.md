@@ -37,6 +37,7 @@
 | Output Studio and production | Implemented; bounded Office/data/media operations | 2026-10-19 | [output-studio.md](output-studio.md) |
 | Explicit app connections | Implemented; loopback evidence | 2026-10-19 | [app-connections.md](app-connections.md) |
 | Productive native interface | Implemented; native fixture evidence | 2026-10-19 | [desktop-productive-integration.md](desktop-productive-integration.md) |
+| Native project map | Implemented; Linux native rendering and desktop tests verified | 2026-12-06 | [native-project-map.md](native-project-map.md) |
 | Native task hierarchy | Complete; independently reviewed and macOS development package verified | 2026-10-19 | [native-task-hierarchy.md](native-task-hierarchy.md) |
 | Product crew design | Complete; independently reviewed and macOS development package verified | 2026-10-19 | [product-crew-design.md](product-crew-design.md) |
 | Project delivery packages | Complete; independently reviewed and macOS development package verified | 2026-10-19 | [delivery-packages.md](delivery-packages.md) |

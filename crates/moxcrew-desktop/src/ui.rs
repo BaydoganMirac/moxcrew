@@ -742,6 +742,7 @@ impl ExtractionPanel {
 pub struct Console {
     tab: Tab,
     create: create::CreateState,
+    project_map: create::ProjectMap,
     quick_start: QuickStart,
     system_check: SystemCheck,
     navigation_tab: Option<Tab>,
@@ -990,6 +991,10 @@ impl Console {
         });
         ui.style_mut().scroll_animation = egui::style::ScrollAnimation::none();
         let mut commands = Vec::new();
+        if self.project_map.is_open() {
+            self.show_project_map(ui, snapshot, &mut commands, notice, can_retry);
+            return commands;
+        }
         let reveal_navigation = self.navigation_tab != Some(self.tab);
         self.navigation_tab = Some(self.tab);
         let compact_navigation = matches!(self.tab, Tab::Create | Tab::Teams)
@@ -1796,6 +1801,9 @@ impl Console {
                                             if control(ui, "Open memory", true).clicked() {
                                                 self.memory.select(text(project, "projectId"));
                                                 self.tab = Tab::Memory;
+                                            }
+                                            if control(ui, "Open project map", true).clicked() {
+                                                self.open_project_map(text(project, "projectId"));
                                             }
                                             let name_width = ui.available_width();
                                             ui.allocate_ui_with_layout(

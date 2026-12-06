@@ -25,7 +25,7 @@ fn centered_width(ui: &Ui, width: f32) -> f32 {
     ((ui.available_width().min(width) * scale).floor() - 2.0).max(0.0) / scale
 }
 
-fn centered(ui: &mut Ui, width: f32, contents: impl FnOnce(&mut Ui)) {
+pub(super) fn centered(ui: &mut Ui, width: f32, contents: impl FnOnce(&mut Ui)) {
     let width = centered_width(ui, width);
     ui.vertical_centered(|ui| {
         ui.allocate_ui_with_layout(
@@ -417,6 +417,12 @@ impl Console {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if studio::quiet_button(ui, t(ui, "Connections").as_ref()).clicked() {
                     self.create.chat.connections_open = true;
+                }
+                if !self.create.project.is_empty()
+                    && ui.ctx().viewport_rect().width() >= 1000.0
+                    && studio::quiet_button(ui, t(ui, "Project map").as_ref()).clicked()
+                {
+                    self.open_project_map(&self.create.project.clone());
                 }
             });
         });

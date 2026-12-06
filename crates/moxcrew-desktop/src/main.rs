@@ -75,6 +75,13 @@ impl Moxcrew {
                             ));
                         }
                     }
+                    if scene.starts_with("project-map") {
+                        bridge.productive_smoke(&scene);
+                        console.project_map_smoke(
+                            bridge.snapshot.as_ref().unwrap(),
+                            scene == "project-map-reader",
+                        );
+                    }
                     if scene.starts_with("studio-") {
                         if scene == "studio-system-check" {
                             bridge.system_check_smoke();
@@ -410,7 +417,7 @@ fn seed_create_scene(directory: &std::path::Path) {
         if std::env::var("MOXCREW_SMOKE_SCENE").as_deref() == Ok("chat-reduced") {
             host.action("desktop_motion", command::Command::new("desktop_motion", serde_json::json!({"reduceMotion":true})).payload).await.unwrap();
         }
-        if std::env::var("MOXCREW_SMOKE_SCENE").as_deref()==Ok("productive-resources") {
+        if std::env::var("MOXCREW_SMOKE_SCENE").is_ok_and(|scene| scene == "productive-resources" || scene.starts_with("project-map")) {
             let source=directory.join("rendering-input.txt");std::fs::write(&source,"Project brief · disposable UI resource. No provider was run.").unwrap();
             let snapshot=host.snapshot().unwrap();
             host.action("project_resource_import",command::Command::new("project_resource_import",serde_json::json!({"projectId":created["projectId"],"expectedProjectRevision":snapshot["projectMemory"]["projects"][0]["revision"],"sourcePath":source})).payload).await.unwrap();
@@ -1249,6 +1256,7 @@ fn main() {
                 || scene.starts_with("crew-")
                 || scene.starts_with("productive-")
                 || scene.starts_with("capabilities-")
+                || scene.starts_with("project-map")
             {
                 seed_create_scene(&directory);
             }

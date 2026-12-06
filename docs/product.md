@@ -24,6 +24,9 @@ Decisions include ordinary choices about a project's audience, evidence or
 delivery, not only software architecture. Notes and generated suggestions remain
 context until explicitly accepted. Decisions stay scoped to their project.
 
+The native [Project map](state/native-project-map.md) provides a full-width view of
+resources, work and outputs, with a dedicated reader for the selected file version.
+
 Chat starts with one message box and Send. Mox uses an available local connection
 automatically; provider selection is an optional secondary override. An explicit
 first Send can create its Project through an exact applied receipt. The resolved
